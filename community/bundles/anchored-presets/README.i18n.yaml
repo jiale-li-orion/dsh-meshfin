@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write community/bundles/anchored-presets/README.md
 /dsh-anchored-presets:
-  en: f6f6e22d7e14e6ae
-  zh: e1d7646408399075
+  en: a869d7633489ab07
+  zh: 9597d0fc2564bc9c
 /dsh-anchored-presets/how-upstream-0-4-0-alpha-2-carries-a-preset:
   en: 439ac1ab6e33b2f3
   zh: f80a191697063d69

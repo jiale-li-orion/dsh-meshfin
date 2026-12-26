@@ -163,3 +163,12 @@ test('all anchored presets retain original recent messages through the shared Ho
     assert.equal(engines[0].config.retainTail, true)
   }
 })
+
+test('registers workbench tools only in the seven Meshfin presets', () => {
+  for (const preset of composed()) {
+    const controls = [...allRows(preset.config.plugins)].filter(row => row.name === '@deepseek-ai/dsh-tool-workbench')
+    assert.equal(controls.length, 1)
+  }
+  const webPatch = join(packageDir, '../../../packages/bundle/web-app/cordis.patch.yml')
+  if (existsSync(webPatch)) assert.doesNotMatch(readFileSync(webPatch, 'utf8'), /@deepseek-ai\/dsh-tool-workbench['"]/)
+})

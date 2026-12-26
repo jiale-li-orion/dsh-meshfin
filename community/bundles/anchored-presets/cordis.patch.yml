@@ -423,6 +423,9 @@
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
 
+          - id: tool-workbench
+            name: '@deepseek-ai/dsh-tool-workbench'
+
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:
@@ -767,6 +770,9 @@
 
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: tool-workbench
+            name: '@deepseek-ai/dsh-tool-workbench'
 
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
@@ -1123,6 +1129,9 @@
 
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: tool-workbench
+            name: '@deepseek-ai/dsh-tool-workbench'
 
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
@@ -1550,6 +1559,9 @@
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
 
+          - id: tool-workbench
+            name: '@deepseek-ai/dsh-tool-workbench'
+
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:
@@ -1828,6 +1840,9 @@
           # `dshx web_search`, …
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: tool-workbench
+            name: '@deepseek-ai/dsh-tool-workbench'
 
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
@@ -2151,6 +2166,9 @@
 
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: tool-workbench
+            name: '@deepseek-ai/dsh-tool-workbench'
 
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
@@ -2510,6 +2528,9 @@
 
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: tool-workbench
+            name: '@deepseek-ai/dsh-tool-workbench'
 
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'

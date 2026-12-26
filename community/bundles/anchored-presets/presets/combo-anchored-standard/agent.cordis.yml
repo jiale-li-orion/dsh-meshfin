@@ -340,6 +340,9 @@
 - id: tool-ask-user
   name: '@deepseek-ai/dsh-tool-ask-user'
 
+- id: tool-workbench
+  name: '@deepseek-ai/dsh-tool-workbench'
+
 - id: tool-todo
   name: '@deepseek-ai/dsh-tool-todo'
   config:

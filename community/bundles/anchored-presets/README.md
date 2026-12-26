@@ -16,6 +16,8 @@ Seven anchored agent presets for DeepSeek Harness, shipped as one bundle package
 
 All seven presets retain recent messages and paired tool calls in their original form within the routed model’s retention budget. The Host projects the current turn, tool selections and promotion flags from committed events. A replacement checkpoint clears selections and starts a new tool phase. Failed attempts and summaries awaiting replacement leave the phase intact.
 
+Meshfin presets register workbench tools when the Host provides the shared workbench. Other Web presets keep their own tool catalogs.
+
 ## How upstream 0.4.0-alpha.2 carries a preset
 
 A preset is no longer a directory under `$DSH_HOME/.agent-presets/`. It is a `@deepseek-ai/dsh-agent-preset` declaration row inside a bundle patch, and the Loader row id is `preset-<id>`:
