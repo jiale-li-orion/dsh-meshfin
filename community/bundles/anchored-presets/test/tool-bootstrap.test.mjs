@@ -1,3 +1,4 @@
+import { meshfinHistory } from './history-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -12,6 +13,7 @@ function register(cfg = config) {
   const hookOptions = {}
   const warns = []
   const ctx = {
+    meshfinHistory,
     on(event, callback, options) {
       listeners[event] = callback
       hookOptions[event] = options
@@ -79,12 +81,12 @@ test('sessions derive promotion independently from their own events', async () =
   assert.deepEqual(fresh.tools.map((tool) => tool.name), ['bash', 'str_replace_editor'])
 })
 
-test('promotion is memoized per session id within one process', async () => {
+test('reopening a session reads its recovered state', async () => {
   const { listeners } = register()
   const tools = [{ name: 'bash' }, { name: 'str_replace_editor' }, { name: 'write' }]
   const first = await assemble(listeners['system-prompt/assemble'], [{ type: 'tool/call' }], tools, 'memo')
   assert.deepEqual(first.tools.map((tool) => tool.name), ['bash', 'str_replace_editor'])
-  // Same session id, events now empty: the cached decision still promotes.
+  // The same id can identify a newly loaded Session object.
   const second = await assemble(listeners['system-prompt/assemble'], [], tools, 'memo')
   assert.deepEqual(second.tools.map((tool) => tool.name), ['bash', 'str_replace_editor'])
 })
@@ -212,7 +214,7 @@ test('post-compaction falls back to the bootstrap pair plus compactionTools', as
   ]
   const events = [
     { type: 'assistant/message', seq: 1, data: {} },
-    { type: 'compaction/end', seq: 2 },
+    { type: 'user/message', surfaceOp: { op: 'replace' }, data: { source: { kind: 'compact-checkpoint' } }, seq: 2 },
   ]
   const result = await assemble(listeners['system-prompt/assemble'], events, tools)
   assert.deepEqual(result.tools.map((tool) => tool.name).sort(), ['bash', 'read', 'str_replace_editor', 'todo_write'])
@@ -223,7 +225,7 @@ test('post-compaction without compactionTools stays on the bootstrap pair', asyn
   const tools = [{ name: 'bash' }, { name: 'str_replace_editor' }, { name: 'read' }]
   const events = [
     { type: 'assistant/message', seq: 1, data: {} },
-    { type: 'compaction/end', seq: 2 },
+    { type: 'user/message', surfaceOp: { op: 'replace' }, data: { source: { kind: 'compact-checkpoint' } }, seq: 2 },
   ]
   const result = await assemble(listeners['system-prompt/assemble'], events, tools)
   assert.deepEqual(result.tools.map((tool) => tool.name).sort(), ['bash', 'str_replace_editor'])
@@ -234,12 +236,12 @@ test('a compaction resets promotion; a new signal after the boundary re-promotes
   const tools = [{ name: 'bash' }, { name: 'str_replace_editor' }, { name: 'read' }]
   const events = [
     { type: 'assistant/message', seq: 1, data: {} },
-    { type: 'compaction/end', seq: 2 },
+    { type: 'user/message', surfaceOp: { op: 'replace' }, data: { source: { kind: 'compact-checkpoint' } }, seq: 2 },
   ]
   const postCompaction = await assemble(listeners['system-prompt/assemble'], events, tools)
   assert.deepEqual(postCompaction.tools.map((tool) => tool.name).sort(), ['bash', 'str_replace_editor'])
   // The live harness feeds new events through session/event; emulate that.
-  listeners['session/event']({ id: 's', events }, { type: 'tool/call', seq: 3, data: { name: 'bash' } })
+  events.push({ type: 'tool/call', seq: 3, data: { name: 'bash' } })
   const rePromoted = await assemble(listeners['system-prompt/assemble'], events, tools)
   assert.deepEqual(rePromoted.tools.map((tool) => tool.name).sort(), ['bash', 'str_replace_editor'])
 })
@@ -251,7 +253,7 @@ test('pre-compaction promotion signals do not re-promote after a compaction', as
   // only a NEW signal past the boundary counts.
   const result = await assemble(listeners['system-prompt/assemble'], [
     { type: 'assistant/message', seq: 1, data: {} },
-    { type: 'compaction/end', seq: 2 },
+    { type: 'user/message', surfaceOp: { op: 'replace' }, data: { source: { kind: 'compact-checkpoint' } }, seq: 2 },
   ], tools)
   assert.deepEqual(result.tools.map((tool) => tool.name).sort(), ['bash', 'str_replace_editor'])
 })

@@ -30,9 +30,9 @@ export const name = 'anchor-turn'
 export const ANCHOR_TEXT = 'This round is a test. Tools are not open yet; all tools will open next round.'
 
 /** Fresh sessions (no prior user message) get the anchor turn. */
-function isFreshSession(agent, includeSubagents = false) {
+function isFreshSession(ctx, agent, includeSubagents = false) {
   if (!includeSubagents && (agent.session.header.delegationDepth ?? 0) > 0) return false
-  return !agent.session.events.some((event) => event.type === 'user/message')
+  return !ctx.meshfinHistory.read(agent.session).user
 }
 
 /** Register the first-message anchor injection. */
@@ -43,7 +43,7 @@ export function apply(ctx, config) {
   const includeSubagents = config?.includeSubagents === true
 
   ctx.on('agent/inbox/inserted', ({ agent, message }) => {
-    if (!isFreshSession(agent, includeSubagents)) return
+    if (!isFreshSession(ctx, agent, includeSubagents)) return
     // Never re-anchor on plugin-sourced messages (including our own anchor).
     if (message.source?.kind === 'plugin') return
     agent.inbox.prepend('next-turn', {
@@ -59,3 +59,6 @@ export function apply(ctx, config) {
     })
   })
 }
+
+/** The Host prepares history before a preset becomes active. */
+export const inject = ['meshfinHistory']

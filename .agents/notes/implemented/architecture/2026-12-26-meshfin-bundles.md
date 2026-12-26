@@ -19,4 +19,4 @@ The Meshfin installer adds the archive and preset bundles to a Web profile. Each
 
 ## Consequences
 
-Each upstream upgrade requires checking the plugin inventory and mounting the bundles before updating the version pin. The installer omits the former shared workbench and context bundle because the official runtime lacks those services. Existing profiles and historical session data require separate migration checks.
+Each upstream upgrade requires checking the plugin inventory and mounting the bundles before updating the version pin. The Web bundle owns the shared workbench and device context. The preset bundle owns a Host projection so each agent reads the same recovery state without scanning the transcript. A completed replacement is the only reliable point to reset tool selection because an attempt can end without changing history. Existing profiles and historical session data require separate migration checks.

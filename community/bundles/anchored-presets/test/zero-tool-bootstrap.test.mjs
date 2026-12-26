@@ -1,3 +1,4 @@
+import { meshfinHistory } from './history-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -8,6 +9,7 @@ function register(config) {
   const hookOptions = {}
   const warns = []
   const ctx = {
+    meshfinHistory,
     on(event, callback, options) {
       listeners[event] = callback
       hookOptions[event] = options
@@ -90,14 +92,14 @@ test('an assembly outside an agent keeps the resident catalog', async () => {
   assert.deepEqual(result.tools.map((tool) => tool.name), ['bash'])
 })
 
-test('promotion is memoized per session id within one process', async () => {
+test('reopening a session reads its recovered state', async () => {
   const { listeners } = register()
   const tools = [{ name: 'bash' }, { name: 'read' }, { name: 'write' }]
   const promoted = await assemble(listeners['system-prompt/assemble'], [{ type: 'assistant/message' }], tools, {}, 'memo')
   assert.deepEqual(promoted.tools.map((tool) => tool.name), ['bash'])
-  // Same session id, events now empty: the cached decision still promotes.
+  // The same id can identify a newly loaded Session object.
   const again = await assemble(listeners['system-prompt/assemble'], [], tools, {}, 'memo')
-  assert.deepEqual(again.tools.map((tool) => tool.name), ['bash'])
+  assert.deepEqual(again.tools.map((tool) => tool.name), [])
 })
 
 test('sessions derive promotion independently from their own events', async () => {
@@ -114,7 +116,7 @@ test('post-compaction falls back to shell plus compactionTools (not the zero-too
   const tools = [{ name: 'bash' }, { name: 'pwsh' }, { name: 'read' }, { name: 'todo_write' }, { name: 'web_search' }]
   const events = [
     { type: 'assistant/message', seq: 1, data: {} },
-    { type: 'compaction/end', seq: 2 },
+    { type: 'user/message', surfaceOp: { op: 'replace' }, data: { source: { kind: 'compact-checkpoint' } }, seq: 2 },
   ]
   const result = await assemble(listeners['system-prompt/assemble'], events, tools)
   // All available shells stay; web_search is not in the work set.
@@ -126,7 +128,7 @@ test('post-compaction without compactionTools stays zero-tool until re-promotion
   const tools = [{ name: 'bash' }, { name: 'read' }]
   const events = [
     { type: 'assistant/message', seq: 1, data: {} },
-    { type: 'compaction/end', seq: 2 },
+    { type: 'user/message', surfaceOp: { op: 'replace' }, data: { source: { kind: 'compact-checkpoint' } }, seq: 2 },
   ]
   const result = await assemble(listeners['system-prompt/assemble'], events, tools)
   assert.deepEqual(result.tools, [])
@@ -137,12 +139,12 @@ test('a compaction resets promotion; a new message after the boundary re-promote
   const tools = [{ name: 'bash' }, { name: 'read' }]
   const events = [
     { type: 'assistant/message', seq: 1, data: {} },
-    { type: 'compaction/end', seq: 2 },
+    { type: 'user/message', surfaceOp: { op: 'replace' }, data: { source: { kind: 'compact-checkpoint' } }, seq: 2 },
   ]
   const postCompaction = await assemble(listeners['system-prompt/assemble'], events, tools)
   assert.deepEqual(postCompaction.tools, [])
   // The live harness feeds new events through session/event; emulate that.
-  listeners['session/event']({ id: 's', events }, { type: 'assistant/message', seq: 3, data: {} })
+  events.push({ type: 'assistant/message', seq: 3, data: {} })
   const rePromoted = await assemble(listeners['system-prompt/assemble'], events, tools)
   assert.deepEqual(rePromoted.tools.map((tool) => tool.name), ['bash'])
 })

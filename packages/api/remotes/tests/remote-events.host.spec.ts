@@ -145,6 +145,15 @@ describe('Remote event Host source', () => {
       value: { event: 'web/providers-changed', args: [] },
     })
 
+    const view = { open: true, active: 'files' }
+    emitRaw(ctx, 'workbench/changed', [view])
+    for (const stream of [first, second]) {
+      await expect(stream.next()).resolves.toEqual({
+        done: false,
+        value: { event: 'workbench/changed', args: [view] },
+      })
+    }
+
     const firstDone = first.next()
     firstAbort.abort(new Error('first Client disconnected'))
     emitRaw(ctx, 'commands/change', [])

@@ -88,7 +88,7 @@
 # anchored variant (issue #6: 0/9 anchored with the skill catalog present vs
 # ~81% without).
 #
-# COMPACTION (local addition): after `compaction/end` the session falls back
+# COMPACTION (local addition): after a committed checkpoint the session falls back
 # to the controlled phase — shells + `compactionTools` — until a NEW durable
 # assistant message exists past the boundary (epoch-aware, see
 # compaction-epoch.mjs). The zero-tool anchor applies ONLY to the very
@@ -261,6 +261,8 @@
   config:
     - id: compaction-basic
       name: '@deepseek-ai/dsh-compaction-basic'
+      config:
+        retainTail: true
 
     - id: command-compact
       name: '@deepseek-ai/dsh-command-compact'

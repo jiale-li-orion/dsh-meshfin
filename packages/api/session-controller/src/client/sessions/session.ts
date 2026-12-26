@@ -37,6 +37,7 @@ import type { RemoteFailure, RemoteResult } from '@deepseek-ai/dsh-typert-protoc
 import type { SessionRemotes } from './remotes.ts'
 import { ProjectionValueStore } from './projection-store.ts'
 import type { ProjectionsBaseline } from './projection-store.ts'
+import { resolvedClientDevice } from '../device.ts'
 import { resolvedClientTimeZone } from '../time-zone.ts'
 import {
   ClientAssistantStream,
@@ -270,6 +271,7 @@ export class Session implements SessionFace {
     if (firstPrompt) this.firstPromptPendingTurn = true
     let result: RemoteResult<{ accepted: true }>
     if (this.address === undefined) {
+      const clientDevice = resolvedClientDevice()
       const clientTimeZone = resolvedClientTimeZone()
       result = await this.remote.session.prompt({
         requestId: requestId ?? randomUUID() as SessionRequestId,
@@ -277,6 +279,7 @@ export class Session implements SessionFace {
         mode,
         content,
         clientTimeZone,
+        ...(clientDevice === undefined ? {} : { clientDevice }),
       }, signal)
     } else if (content.some(part => part.type === 'file')) {
       result = {

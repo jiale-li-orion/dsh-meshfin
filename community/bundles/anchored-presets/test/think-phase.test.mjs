@@ -1,3 +1,4 @@
+import { meshfinHistory } from './history-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -6,6 +7,7 @@ import { apply, name, STEER_TEXT } from '../helpers/think-phase.mjs'
 function register(config = {}) {
   const listeners = {}
   const ctx = {
+    meshfinHistory,
     on(event, listener) { listeners[event] = listener },
     logger: { warn() {} },
   }

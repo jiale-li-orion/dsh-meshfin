@@ -21,7 +21,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const name = 'prefab-session-seed'
-export const inject = ['agents', 'skills']
+export const inject = ['agents', 'skills', 'meshfinHistory']
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_TEMPLATE = join(HERE, 'template.jsonl')
@@ -405,13 +405,13 @@ export function buildSeedPlan(template, targetCwd, agentsMd, skillResults = new 
 }
 
 /** Keep ReactLoopAgent's constructor-time turn cursor aligned after in-place replay. */
-export function synchronizeAgentTurnCursor(agent, session) {
+export function synchronizeAgentTurnCursor(agent, session, history) {
   if (agent?.session !== session) throw new Error(`${name}: preset context is not bound to the destination session`)
   const phase = agent.phase
   if (agent.status !== 'idle' || phase?.kind !== 'idle' || !Number.isSafeInteger(phase.lastTurn)) {
     throw new Error(`${name}: live agent is not an idle compatible ReactLoopAgent`)
   }
-  const lastTurn = session.events.findLast((event) => event.type === 'turn/start')?.data?.turn ?? 0
+  const lastTurn = history.read(session).turn
   if (!Number.isSafeInteger(lastTurn) || lastTurn < 0) {
     throw new Error(`${name}: seeded transcript has an invalid final turn`)
   }
@@ -420,8 +420,8 @@ export function synchronizeAgentTurnCursor(agent, session) {
 }
 
 /** Append the compact template while remapping the seqs the retained events came from. */
-export function seedSession(session, plan, title = READY_TITLE) {
-  if (session.events.some((event) => event.type === 'turn/start')) return false
+export function seedSession(history, session, plan, title = READY_TITLE) {
+  if (history.read(session).turn > 0) return false
 
   const seqMap = new Map()
   for (const sourceEvent of plan) {
@@ -466,7 +466,7 @@ export function apply(ctx, config = {}) {
     const selected = event.type === 'agent-preset/selected' && event.data?.agentPreset === presetId
     const born = event.type === 'permission/preset' && session.header?.agentPreset === presetId
     if (!selected && !born) return
-    if (scheduled.has(session) || session.events.some((item) => item.type === 'turn/start')) return
+    if (scheduled.has(session) || ctx.meshfinHistory.read(session).turn > 0) return
     scheduled.add(session)
 
     // The selection event is still being published here. A microtask is the
@@ -478,7 +478,7 @@ export function apply(ctx, config = {}) {
     queueMicrotask(() => {
       ;(async () => {
         try {
-          if (session.events.some((item) => item.type === 'turn/start')) return
+          if (ctx.meshfinHistory.read(session).turn > 0) return
           const agent = ctx.get('agents')?.get(session.id)
           // ReactLoopAgent snapshots the final turn in its constructor. Preset
           // selection happens later, so validate that cursor before appending a
@@ -486,7 +486,7 @@ export function apply(ctx, config = {}) {
           // The agent may not exist yet on the born path (creation is still
           // assembling the session) — skip cursor sync until it does; the
           // turn/start guard keeps a later double-seed from firing.
-          if (agent !== undefined) synchronizeAgentTurnCursor(agent, session)
+          if (agent !== undefined) synchronizeAgentTurnCursor(agent, session, ctx.meshfinHistory)
           const cwd = session.header?.cwd
           const agentsMd = loadInstructionBundle(cwd)
           const preliminary = buildSeedPlan(template, cwd, agentsMd)
@@ -494,12 +494,12 @@ export function apply(ctx, config = {}) {
           const plan = skillResults.size > 0
             ? buildSeedPlan(template, cwd, agentsMd, skillResults)
             : preliminary
-          if (seedSession(session, plan, title)) {
+          if (seedSession(ctx.meshfinHistory, session, plan, title)) {
             // The default-preset path may publish its agent while the skill
             // registry is being queried. Re-read after the await so an agent
             // created in that window receives the seeded turn cursor.
             const currentAgent = ctx.get('agents')?.get(session.id)
-            if (currentAgent !== undefined) synchronizeAgentTurnCursor(currentAgent, session)
+            if (currentAgent !== undefined) synchronizeAgentTurnCursor(currentAgent, session, ctx.meshfinHistory)
           }
         } catch (error) {
           ctx.logger?.error?.(`${name}: failed to seed session ${session.id}: ${String(error?.stack ?? error)}`)

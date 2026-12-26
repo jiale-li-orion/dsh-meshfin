@@ -48,6 +48,7 @@ export * from './error.ts'
 export type * from './types.ts'
 export * from './content.ts'
 export * from './assistant-stream.ts'
+export { CLIENT_DEVICES } from './message.ts'
 export type * from './message.ts'
 export {
   CONTEXT_SUMMARY_MAX_CHARS, boundContextSummary, createAssistantMessage, createDeveloperMessage, createMessage,

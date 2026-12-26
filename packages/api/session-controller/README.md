@@ -12,6 +12,8 @@ Desktop and Web interactions follow the [product analytics policy](../../client/
 
 `@deepseek-ai/dsh-api-session-controller` owns the Host `ctx.sessionController` service and the generated Client `session` and `skills` Remote namespaces. It serves Session lifecycle and history, human background-job kill, and user-invocable skill discovery. Use it through API Gateway when a Client needs operations addressed by a Session. For Agent-scoped file references, use [`dsh-file-reference`](../../context/file-reference/README.md).
 
+Web prompts may declare a coarse client class in `clientDevice`. The Host validates it and records it only for new input. It grants no access and never identifies an individual device.
+
 ## Table of Contents
 
 - [Use this package](#use-this-package)

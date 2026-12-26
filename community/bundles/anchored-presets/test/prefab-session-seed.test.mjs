@@ -1,3 +1,4 @@
+import { meshfinHistory } from './history-fixture.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -84,8 +85,8 @@ test('compact prefab plan preserves trajectory state and rewrites cwd plus AGENT
     assert.match(JSON.stringify(plan), /read.*write.*edit.*glob.*grep.*ask_user_question.*todo_write.*web_search/)
 
     const session = fakeSession('D:\\workspace')
-    assert.equal(seedSession(session, plan), true)
-    assert.equal(seedSession(session, plan), false)
+    assert.equal(seedSession(meshfinHistory, session, plan), true)
+    assert.equal(seedSession(meshfinHistory, session, plan), false)
     assert.deepEqual(session.events.filter((event) => event.type === 'turn/start').map((event) => event.data.turn), [1])
     assert.equal(session.events.at(-1).data.title, 'Prefab Anchored Standard - Ready')
     const toolResult = session.events.find((event) => event.type === 'tool/result')
@@ -102,6 +103,7 @@ test('preset selection seeds after publication and ignores other or nonblank ses
     const handlers = new Map()
     const errors = []
     const ctx = {
+      meshfinHistory,
       on(type, callback) { handlers.set(type, callback) },
       get(service) { return service === 'agents' ? this.agents : undefined },
       logger: { error(message) { errors.push(message) } },
@@ -140,6 +142,7 @@ test('session created with the preset as default seeds on its first permission e
     const handlers = new Map()
     const errors = []
     const ctx = {
+      meshfinHistory,
       on(type, callback) { handlers.set(type, callback) },
       get(service) { return service === 'agents' ? this.agents : undefined },
       logger: { error(message) { errors.push(message) } },
@@ -177,6 +180,7 @@ test('default-preset seeding synchronizes an agent published while skills are lo
     const skillsReady = new Promise((resolve) => { publishSkills = resolve })
     let agent
     const ctx = {
+      meshfinHistory,
       on(type, callback) { handlers.set(type, callback) },
       get(service) {
         if (service === 'agents') return { get() { return agent } }
@@ -208,6 +212,7 @@ test('session with a different preset header ignores permission events', async (
   try {
     const handlers = new Map()
     const ctx = {
+      meshfinHistory,
       on(type, callback) { handlers.set(type, callback) },
       get() { return undefined },
       logger: { error() {} },
@@ -235,8 +240,8 @@ test('bundled two-turn template continues at turn three with a clean durable too
 
   const session = fakeSession('D:\\workspace')
   const agent = { session, status: 'idle', phase: { kind: 'idle', lastTurn: 0 } }
-  assert.equal(seedSession(session, plan), true)
-  assert.equal(synchronizeAgentTurnCursor(agent, session), 2)
+  assert.equal(seedSession(meshfinHistory, session, plan), true)
+  assert.equal(synchronizeAgentTurnCursor(agent, session, meshfinHistory), 2)
   const nextTurn = agent.phase.lastTurn + 1
   assert.equal(nextTurn, 3)
 })

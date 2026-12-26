@@ -67,7 +67,7 @@
  *
  * COMPACTION (local addition): a compaction rewrites the whole surface, so the
  * first post-compaction request is a "second first request". Promotion is
- * epoch-aware (see compaction-epoch.mjs): after `compaction/end` the session
+ * epoch-aware (see compaction-epoch.mjs): after a committed checkpoint the session
  * falls back to the controlled phase — the bootstrap pair plus
  * `compactionTools` (a core work set, default none) — until a NEW durable
  * promotion signal exists past that boundary. The model is mid-task and needs
@@ -75,8 +75,7 @@
  * Standard set.
  *
  * Robustness:
- *  - Promotion decisions are memoized per session id for this process; the
- *    durable event scan runs once per session per process, then O(1).
+ *  - The Host projection supplies current promotion and tool selections.
  *  - Subagents (delegationDepth > 0) are always promoted (resident catalog)
  *    unless `includeSubagents: true`.
  *  - A missing bootstrap tool degrades to the full catalog with a one-time
@@ -92,15 +91,7 @@ import { createEpochPromotion } from './compaction-epoch.mjs'
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'anchored-tool-bootstrap'
 
-/**
- * Deliberately NO inject list: the listeners only touch services at event
- * time. Keep this row right AFTER the context-gate row in agent.cordis.yml:
- * waterfall after-next transforms apply in reverse registration order, so the
- * tool filter here must register before any plugin that touches the same
- * assembly. The optional budget listener registers with `prepend: true` so a
- * later listener can never override the first-round cap after we set it.
- */
-export const inject = []
+export const inject = ['meshfinHistory']
 
 /** Durable session event types that count as a promotion signal per mode. */
 const PROMOTE_EVENTS = {
@@ -185,8 +176,7 @@ export function apply(ctx, config) {
   // bootstrap pair until a new promotion signal.
   const compactionTools = stringListOrEmpty(source.compactionTools, 'compactionTools')
 
-  const promotion = createEpochPromotion(promoteEvents, { includeSubagents })
-  ctx.on('session/event', (session, event) => promotion.observe(session, event))
+  const promotion = createEpochPromotion(ctx, promoteEvents, { includeSubagents })
 
   let warned = false
   const warnOnce = (message) => {
@@ -205,24 +195,7 @@ export function apply(ctx, config) {
    * them. The event's `arguments` is the raw JSON string the model produced;
    * we parse it defensively and read the `toolNames` array.
    */
-  const unlockedFor = (session) => {
-    const unlocked = new Set()
-    if (session === undefined || !Array.isArray(session.events)) return unlocked
-    for (const event of session.events) {
-      if (event.type !== 'tool/call') continue
-      if (event.data?.name !== 'dev_tool_search') continue
-      let args
-      try {
-        args = JSON.parse(event.data.arguments)
-      } catch {
-        continue
-      }
-      if (args === null || typeof args !== 'object' || Array.isArray(args)) continue
-      const names = args.toolNames
-      if (Array.isArray(names)) for (const name of names) if (typeof name === 'string' && name.length > 0) unlocked.add(name)
-    }
-    return unlocked
-  }
+  const unlockedFor = session => session ? ctx.meshfinHistory.read(session).unlocked : []
 
   /** Narrow the assembled catalog to a keep-set; validate required names. */
   const keepTools = (assembled, keep, missingAllowsFullCatalog) => {

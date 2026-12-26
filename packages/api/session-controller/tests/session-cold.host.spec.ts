@@ -802,11 +802,11 @@ describe('subagent ownership fence', () => {
       sessionId: agent.id,
       mode: 'queue' as const,
       content: [{ type: 'text' as const, text: 'zoned work' }],
-      clientTimeZone: alias,
+      clientTimeZone: alias, clientDevice: 'mobile-app',
     })
     await expect(remote.prompt(zonedRequest)).resolves.toMatchObject({ ok: true })
     expect(followup).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      source: { kind: 'user', rpcId: zonedRequest.requestId, clientTimeZone: canonical },
+      source: { kind: 'user', rpcId: zonedRequest.requestId, clientTimeZone: canonical, clientDevice: 'mobile-app' },
     }))
 
     const utcRequest = promptRequest({
@@ -829,6 +829,9 @@ describe('subagent ownership fence', () => {
     expect(followup).toHaveBeenNthCalledWith(3, expect.objectContaining({
       source: { kind: 'user', rpcId: unzonedRequest.requestId },
     }))
+
+    const badDevice = await remote.prompt({ ...unzonedRequest, clientDevice: 'unknown' as never })
+    expect(badDevice.ok).toBe(false)
 
     for (const clientTimeZone of ['', ' UTC', 'CST', 'Not/A_Real_Zone']) {
       const invalid = await remote.prompt(promptRequest({

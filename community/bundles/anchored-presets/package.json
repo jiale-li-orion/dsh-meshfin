@@ -8,11 +8,13 @@
     "test": "TSX_TSCONFIG_PATH=../../../tsconfig.base.json node --import tsx/esm --test test/*.test.mjs"
   },
   "exports": {
+    "./history.mjs": "./history.mjs",
     "./helpers/*.mjs": "./helpers/*.mjs",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "files": [
+    "history.mjs",
     "helpers/*.mjs",
     "helpers/template.jsonl",
     "helpers/template.jsonl.meta.json",
@@ -41,6 +43,7 @@
   "engines": {
     "dsh": "0.4.0-alpha.2"
   },
+  "dependencies": { "zod": "4.6.6" },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.2-alpha.4"
   }

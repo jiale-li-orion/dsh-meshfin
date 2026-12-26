@@ -1,3 +1,4 @@
+import { meshfinHistory } from './history-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -8,6 +9,7 @@ function register(cfg) {
   const hookOptions = {}
   const warns = []
   const ctx = {
+    meshfinHistory,
     on(event, callback, options) {
       listeners[event] = callback
       hookOptions[event] = options
@@ -158,7 +160,7 @@ test('a compaction boundary re-closes the gate until a new promotion signal', as
   const { listeners } = register()
   const events = [
     { type: 'assistant/message', seq: 1, data: {} },
-    { type: 'compaction/end', seq: 2 },
+    { type: 'user/message', surfaceOp: { op: 'replace' }, data: { source: { kind: 'compact-checkpoint' } }, seq: 2 },
   ]
   const gatedContexts = await assemble(listeners['system-prompt/assemble'], events, POLICY_CONTEXTS)
   assert.deepEqual(gatedContexts.contexts, [])
@@ -168,7 +170,7 @@ test('a compaction boundary re-closes the gate until a new promotion signal', as
   )
   assert.deepEqual(gatedMessages.messages.map((message) => message.id), ['u'])
   // The live harness feeds new events through session/event; emulate that.
-  listeners['session/event']({ id: 's', events }, { type: 'tool/call', seq: 3, data: { name: 'bash' } })
+  events.push({ type: 'tool/call', seq: 3, data: { name: 'bash' } })
   const openContexts = await assemble(listeners['system-prompt/assemble'], events, POLICY_CONTEXTS)
   assert.deepEqual(openContexts.contexts, POLICY_CONTEXTS)
 })
@@ -248,4 +250,11 @@ test('unknown config keys reject at apply time', () => {
   assert.throws(() => register({ suppressedContextSources: [] }), /unknown config key/)
   assert.throws(() => register(null), /config must be an object/)
   assert.throws(() => register([]), /config must be an object/)
+})
+
+test('keeps the declared device on the first request', async () => {
+  const { listeners } = register()
+  const device = { id: 'device', source: { kind: 'client-origin' } }
+  const result = await prestep(listeners['agent/pre-step'], [], [userMessage, device], [userMessage])
+  assert.deepEqual(result.messages, [userMessage, device])
 })

@@ -12,6 +12,8 @@ kind: "package-reference"
 
 `@deepseek-ai/dsh-api-session-controller` 拥有 Host 的 `ctx.sessionController` 服务，以及生成的 Client `session` 和 `skills` Remote namespace。它提供 Session 生命周期与历史、人工后台任务终止和用户可调用 skill（技能）发现。当 Client 需要按 Session 寻址的操作时，请通过 API Gateway 使用它。Agent（智能体）范围的文件引用由 [`dsh-file-reference`](../../context/file-reference/README.zh.md) 提供。
 
+Web 提示可通过 `clientDevice` 声明粗粒度客户端类别。宿主校验该字段，只在新输入上记录。此字段不参与授权，也不能识别具体设备。
+
 ## 目录
 
 - [使用本包](#use-this-package)

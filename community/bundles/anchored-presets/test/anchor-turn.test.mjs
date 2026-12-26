@@ -1,3 +1,4 @@
+import { meshfinHistory } from './history-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -6,6 +7,7 @@ import { ANCHOR_TEXT, apply, name } from '../helpers/anchor-turn.mjs'
 function register(config = {}) {
   let listener
   const ctx = {
+    meshfinHistory,
     on(event, callback) {
       assert.equal(event, 'agent/inbox/inserted')
       listener = callback

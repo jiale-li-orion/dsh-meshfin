@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { readSteeredTurns } from '../helpers/durable-steering.mjs'
+import { history } from '../history.mjs'
+
+function readSteeredTurns(events = [], name) {
+  const turns = new Set()
+  let state = history.init()
+  for (const event of events) {
+    state = history.apply(state, event)
+    if (state.steering.includes(name)) turns.add(state.turn)
+  }
+  return turns
+}
 
 const notice = (plugin, id = plugin) => ({
   id,

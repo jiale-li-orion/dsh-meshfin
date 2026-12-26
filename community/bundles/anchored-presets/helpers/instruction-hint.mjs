@@ -16,16 +16,8 @@
  *      - project chain: AGENTS.md / CLAUDE.md / AGENTS.local.md / CLAUDE.local.md
  *        walking up from the session cwd to the project root (a directory
  *        containing `.git`, or the cwd itself).
- *  - The hint is intended ONCE PER SESSION, DERIVED FROM DURABLE EVENTS: the
- *    guard scans the session log for an existing `instruction-hint` message
- *    (then O(1)), so a process restart — whose in-memory state starts empty —
- *    cannot inject a second copy. The scan is prevention, not a guarantee: if
- *    it runs before the session log is materialized after a host restart it
- *    sees an empty event list and re-injects. Each message therefore also
- *    carries a UNIQUE id (`instruction-hint-<sessionId>-<randomUUID>`), which
- *    turns a past or future re-injection into a few wasted context tokens
- *    instead of a broken history replay — the old deterministic id would
- *    collide with the first copy and stop history assembly entirely.
+ *  - A committed instruction hint suppresses duplicates across restarts.
+ *    A cancelled step leaves the hint eligible for retry.
  *  - The hint tells the model the files exist so it can read them before
  *    acting when relevant, without embedding their content.
  *  - WORDING (issue #49): the hint text is deliberately NON-IMPERATIVE.
@@ -150,29 +142,9 @@ export function apply(ctx, config) {
   }
   const promoteEvents = parsePromoteOn(source.promoteOn)
   const includeSubagents = booleanOption(source.includeSubagents, 'includeSubagents', false)
-  const promotion = createEpochPromotion(promoteEvents, { includeSubagents })
-  ctx.on('session/event', (session, event) => promotion.observe(session, event))
+  const promotion = createEpochPromotion(ctx, promoteEvents, { includeSubagents })
 
-  /**
-   * Sessions whose hint is already durable in the event log — the
-   * restart-safe replacement for an in-memory "already hinted" set. Seeded by
-   * a one-time scan, then maintained incrementally through `session/event`.
-   */
-  const hinted = new Map()
-  const hintIsDurable = (session) => {
-    const known = hinted.get(session.id)
-    if (known !== undefined) return known
-    const found = (Array.isArray(session.events) ? session.events : []).some((event) =>
-      event.type === 'user/message' && event.data?.source?.kind === 'instruction-hint',
-    )
-    hinted.set(session.id, found)
-    return found
-  }
-  ctx.on('session/event', (session, event) => {
-    if (event.type === 'user/message' && event.data?.source?.kind === 'instruction-hint') {
-      hinted.set(session.id, true)
-    }
-  })
+  const hintIsDurable = session => ctx.meshfinHistory.read(session).hinted
 
   let warned = false
   const warnOnce = (message) => {
@@ -191,7 +163,6 @@ export function apply(ctx, config) {
       if (promotion.status(agent).promoted !== true) return decision
       const session = agent.session
       if (session === undefined || hintIsDurable(session)) return decision
-      hinted.set(session.id, true)
 
       const fs = ctx.get('fs')
       if (fs === undefined) return decision
@@ -257,3 +228,6 @@ export function apply(ctx, config) {
     }
   }, { prepend: true })
 }
+
+/** The Host prepares history before a preset becomes active. */
+export const inject = ['meshfinHistory']

@@ -146,6 +146,16 @@
     # agent-write change feed inside the session workspace root.
     - id: terminal-controller
       name: '@deepseek-ai/dsh-api-terminal-controller'
+    - id: workbench
+      name: '@deepseek-ai/dsh-workbench'
+    - id: workbench-bytes
+      name: '@deepseek-ai/dsh-workbench-bytes'
+    - id: tool-workbench
+      name: '@deepseek-ai/dsh-tool-workbench'
+    - id: ui-workbench
+      name: '@deepseek-ai/dsh-client-ui-workbench'
+    - id: client-origin
+      name: '@deepseek-ai/dsh-client-origin'
     - id: workspace-files
       name: '@deepseek-ai/dsh-api-workspace-files'
 

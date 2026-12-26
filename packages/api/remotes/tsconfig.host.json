@@ -11,6 +11,7 @@
     "src/types.ts"
   ],
   "references": [
+    { "path": "../../workbench/workbench" },
     { "path": "../../llm/auxiliary-model" },
     {
       "path": "../../../vendor/cordis"

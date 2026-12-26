@@ -192,6 +192,8 @@
     { "path": "./packages/client/ui-session" },
     { "path": "./packages/client/ui-session-status/tsconfig.client.json" },
     { "path": "./packages/client/resources" },
+    { "path": "./packages/client/ui-workbench" },
+    { "path": "./packages/workbench/workbench" },
     { "path": "./packages/api/workspace-files/tsconfig.client.json" },
     { "path": "./packages/client/web" },
     // Shared grammar/types only; the Host file-reference service stays in its Host leaf.

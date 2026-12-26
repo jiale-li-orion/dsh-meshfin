@@ -22,7 +22,7 @@ import { mountPreset } from '../../../../packages/preset/agent-preset-registry/s
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)))
 const helpersDir = join(packageDir, 'helpers')
-const composed = composeEntries([loadOverlayPatches('dsh', join(packageDir, 'cordis.patch.yml'))])
+const composed = composeEntries([loadOverlayPatches('dsh', join(packageDir, 'cordis.patch.yml'))]).filter(row => row.id !== 'meshfin-history')
 
 /** Every nested row of a declared plugin list. */
 function* allRows(rows) {

@@ -124,6 +124,8 @@ export function renderPatch() {
     '# installed bundle, so a preset mounted from an installed bundle cannot reach a',
     '# file that lives beside its own patch.',
     '- insert:',
+    '    - id: meshfin-history',
+    "      name: '@muwinds/dsh-anchored-presets/history.mjs'",
   ].join('\n')
   const rows = PRESETS.map(directory => declarationRow(directory)).join('\n')
   return `${header}\n${rows}`

@@ -14,6 +14,8 @@ DeepSeek Harness 的七个 anchored 智能体预设，以单个 bundle 包分发
 | `wire-think-standard` | Wire Think-Execute Standard (experimental) | 每轮先开一个 think 步骤，其兄弟路由禁止调用工具（`tool_choice=none`），随后展开常驻目录。 |
 | `combo-anchored-standard` | Combo Anchored (experimental) | think/execute 拆分 + deliberation gate + deliberation drip，三条互相独立、可单独调参的行。 |
 
+七套预设在当前模型的保留预算内保留最近的原始消息和成对的工具调用与结果。宿主根据已提交事件维护当前轮次、已选工具和阶段标记。只有检查点真正替换原文后才清空已选工具并开始新阶段。压缩失败或仅生成摘要时，阶段保持不变。
+
 ## 上游 0.4.0-alpha.2 如何承载预设
 
 预设不再是 `$DSH_HOME/.agent-presets/` 下的目录，而是 bundle patch 里的 `@deepseek-ai/dsh-agent-preset` 声明行，Loader 行 id 约定为 `preset-<id>`：

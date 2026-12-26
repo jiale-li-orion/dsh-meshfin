@@ -22,7 +22,7 @@
  *
  * COMPACTION (local addition): a compaction rewrites the whole surface, so the
  * first post-compaction request is a "second first request". Promotion is
- * epoch-aware (see compaction-epoch.mjs): after `compaction/end` the
+ * epoch-aware (see compaction-epoch.mjs): after a committed checkpoint the
  * session falls back to a controlled phase — the shells plus `compactionTools`
  * (a core work set, default none) — until a NEW durable assistant message
  * exists past that boundary. The zero-tool anchor applies ONLY to the very
@@ -39,8 +39,7 @@
  * assembly's runtime-context contributions at all.
  *
  * Robustness:
- *  - Promotion decisions are memoized per session id for this process; the
- *    durable event scan runs once per session per process, then O(1).
+ *  - The Host projection supplies current promotion and tool selections.
  *  - By default subagents are treated as already promoted so their first
  *    request can use tools. Set `includeSubagents: true` to make subagents
  *    follow the same zero-tool anchor phase as top-level sessions.
@@ -53,11 +52,7 @@ import { createEpochPromotion } from './compaction-epoch.mjs'
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'zero-tool-bootstrap'
 
-/**
- * Deliberately NO inject list: the listeners only touch services at event
- * time.
- */
-export const inject = []
+export const inject = ['meshfinHistory']
 
 /** Shell candidates (the anchored preset's custom-bash registers `bash`; pwsh is Windows standard). */
 const SHELLS = ['bash', 'pwsh']
@@ -92,8 +87,7 @@ export function apply(ctx, config) {
   // Core work set exposed after a compaction, before re-promotion.
   const compactionTools = stringListOrEmpty(source.compactionTools, 'compactionTools')
 
-  const promotion = createEpochPromotion(['assistant/message'], { includeSubagents: source.includeSubagents === true })
-  ctx.on('session/event', (session, event) => promotion.observe(session, event))
+  const promotion = createEpochPromotion(ctx, ['assistant/message'], { includeSubagents: source.includeSubagents === true })
 
   let warned = false
   const warnOnce = (message) => {
@@ -112,24 +106,7 @@ export function apply(ctx, config) {
    * them. The event's `arguments` is the raw JSON string the model produced;
    * we parse it defensively and read the `toolNames` array.
    */
-  const unlockedFor = (session) => {
-    const unlocked = new Set()
-    if (session === undefined || !Array.isArray(session.events)) return unlocked
-    for (const event of session.events) {
-      if (event.type !== 'tool/call') continue
-      if (event.data?.name !== 'dev_tool_search') continue
-      let args
-      try {
-        args = JSON.parse(event.data.arguments)
-      } catch {
-        continue
-      }
-      if (args === null || typeof args !== 'object' || Array.isArray(args)) continue
-      const names = args.toolNames
-      if (Array.isArray(names)) for (const name of names) if (typeof name === 'string' && name.length > 0) unlocked.add(name)
-    }
-    return unlocked
-  }
+  const unlockedFor = session => session ? ctx.meshfinHistory.read(session).unlocked : []
 
   ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
     // Downstream errors propagate untouched; only this filter's own logic is guarded.

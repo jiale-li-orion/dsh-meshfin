@@ -23,7 +23,7 @@
  *     kind allowlist, and strips everything any listener appended — skill
  *     catalog, AGENTS.md digest, time/tmux context, hooks, unknown
  *     third-party plugins — by DEFAULT, regardless of source identity. The
- *     default allowlist is `['skill-invocation']`: a user-initiated skill
+ *     default allowlist is `['skill-invocation', 'client-origin']`: a user-initiated skill
  *     gesture is not an automatic injection, and stripping it would lose the
  *     skill content once the gesture scrolls out of the per-step claim.
  *     Durable history (compaction summaries included) never passes through
@@ -33,7 +33,7 @@
  * The phase is the same epoch-aware promotion machine the anchored presets
  * use (see compaction-epoch.mjs): a durable `tool/call` and/or
  * `assistant/message` (per `promoteOn`, default `either`) promotes, and a
- * `compaction/end` boundary demotes again — the first post-compaction request
+ * a committed checkpoint boundary demotes again — the first post-compaction request
  * is a "second first request" and is gated the same way. Derived from durable
  * events, so resume and reload preserve it.
  *
@@ -50,7 +50,7 @@
  *  - `enabled`: boolean, default true. `false` disables both interception
  *    paths (A/B testing without touching the row set).
  *  - `allowKinds`: message `source.kind` names allowed beyond the claimed
- *    batch, default ['skill-invocation']. An explicitly empty array keeps
+ *    batch, default ['skill-invocation', 'client-origin']. An explicitly empty array keeps
  *    ONLY the claimed batch.
  *
  * ROW ORDER: mount this row FIRST in the composition. Waterfall after-next
@@ -68,13 +68,7 @@ import { createEpochPromotion } from './compaction-epoch.mjs'
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'anchored-context-gate'
 
-/**
- * Deliberately NO inject list: the listeners only touch services at event
- * time, and applying without an inject lets this row register before the
- * context-injecting plugins (dsh-agent-instructions, dsh-tool-skill, host
- * plane policy projections) when it sits first in the composition.
- */
-export const inject = []
+export const inject = ['meshfinHistory']
 
 /** Durable session event types that count as a promotion signal per mode. */
 const PROMOTE_EVENTS = {
@@ -91,7 +85,7 @@ const ALLOWED_KEYS = new Set(['promoteOn', 'includeSubagents', 'enabled', 'allow
  * A user-initiated skill gesture is the only default entry: it is not an
  * automatic injection (see the header note).
  */
-const DEFAULT_ALLOW_KINDS = ['skill-invocation']
+const DEFAULT_ALLOW_KINDS = ['skill-invocation', 'client-origin']
 
 function parsePromoteOn(value) {
   if (value === undefined || value === 'either') return PROMOTE_EVENTS.either
@@ -137,8 +131,7 @@ export function apply(ctx, config) {
   const enabled = booleanOption(source.enabled, 'enabled', true)
   const allowKinds = allowKindList(source.allowKinds, 'allowKinds')
 
-  const promotion = createEpochPromotion(promoteEvents, { includeSubagents })
-  ctx.on('session/event', (session, event) => promotion.observe(session, event))
+  const promotion = createEpochPromotion(ctx, promoteEvents, { includeSubagents })
 
   let warned = false
   const warnOnce = (message) => {

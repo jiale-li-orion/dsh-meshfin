@@ -32,7 +32,7 @@
 # OR the first assistant message, `promoteOn: either`) the gate opens, and the
 # loop's own snapshot projection diffs exactly ONE fresh runtime-context
 # message into the next request: minimal first round, injections on the second
-# round. A `compaction/end` boundary re-closes the gate the same way.
+# round. A a committed checkpoint boundary re-closes the gate the same way.
 #
 # This row deliberately sits before every other row: waterfall after-next
 # transforms apply in reverse registration order, so registering first (plus
@@ -82,7 +82,7 @@
 # via dev_tool_search. Heavier tools are one dev_tool_search away; the
 # trajectory is not pulled back to standard-like behavior by a 25-tool dump.
 #
-# COMPACTION (local addition): after `compaction/end` the session falls back
+# COMPACTION (local addition): after a committed checkpoint the session falls back
 # to the controlled phase — bootstrap pair + `compactionTools` — until a NEW
 # durable promotion signal exists past the boundary (epoch-aware, see
 # compaction-epoch.mjs).
@@ -331,6 +331,8 @@
   config:
     - id: compaction-basic
       name: '@deepseek-ai/dsh-compaction-basic'
+      config:
+        retainTail: true
 
     - id: command-compact
       name: '@deepseek-ai/dsh-command-compact'

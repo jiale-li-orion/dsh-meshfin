@@ -1,3 +1,4 @@
+import { meshfinHistory } from './history-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -22,6 +23,7 @@ function register(cfg = {}) {
     },
   }
   const ctx = {
+    meshfinHistory,
     on(event, callback, options) {
       listeners[event] = callback
       hookOptions[event] = options
@@ -62,6 +64,7 @@ test('after promotion ONE hint is injected once per session', async () => {
   const hint = first.messages[1]
   assert.equal(hint.source.kind, 'instruction-hint')
   assert.match(hint.content[0].text, /AGENTS\.md, CLAUDE\.md/)
+  agent.session.events.push({ type: "user/message", data: hint })
   // Second call for the same session: no duplicate hint.
   const second = await listeners['agent/pre-step']({ agent }, async () => decision())
   assert.equal(second.messages.length, 1)
@@ -112,6 +115,7 @@ test('no instruction files found → no hint message', async () => {
     async stat() { throw new Error('ENOENT') },
   }
   const ctx = {
+    meshfinHistory,
     on(event, callback) { listeners[event] = callback },
     get(service) { return service === 'fs' ? fs : undefined },
     logger: { warn() {} },
@@ -125,6 +129,7 @@ test('no instruction files found → no hint message', async () => {
 test('missing fs service degrades to no hint (never throws)', async () => {
   const listeners = {}
   const ctx = {
+    meshfinHistory,
     on(event, callback) { listeners[event] = callback },
     get() { return undefined },
     logger: { warn() {} },
@@ -157,6 +162,7 @@ test('regression: AGENTS.md below the git root still gets hinted (chain probing)
     },
   }
   const ctx = {
+    meshfinHistory,
     on(event, callback) { listeners[event] = callback },
     get(service) { return service === 'fs' ? fs : undefined },
     logger: { warn() {} },

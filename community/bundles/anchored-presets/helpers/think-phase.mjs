@@ -54,7 +54,6 @@
  *    so a bug can never brick every request of a session.
  */
 
-import { readSteeredTurns } from './durable-steering.mjs'
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'think-phase'
@@ -65,7 +64,7 @@ export const name = 'think-phase'
  * touches services at event time and stays the OUTERMOST waterfall transform,
  * so this filter's post-`next()` rewrite always gets the final say.
  */
-export const inject = []
+export const inject = ['meshfinHistory']
 
 /** Same automatic injections the anchored variants strip while controlled. */
 const DEFAULT_SUPPRESSED_SOURCES = ['skill-catalog', 'agent-instructions']
@@ -117,7 +116,8 @@ export function apply(ctx, config) {
     if (session === undefined) return undefined
     let entry = state.get(session.id)
     if (entry === undefined) {
-      const steered = readSteeredTurns(session.events, name)
+      const saved = ctx.meshfinHistory.read(session)
+      const steered = new Set(saved.steering.includes(name) ? [saved.turn] : [])
       entry = { phase: 'execute', turn: null, steered }
       state.set(session.id, entry)
     }
@@ -140,24 +140,7 @@ export function apply(ctx, config) {
    * session (execute phase). Derived from durable `tool/call` events so
    * resume/reload keeps them — same derivation as zero-tool-bootstrap.
    */
-  const unlockedFor = (session) => {
-    const unlocked = new Set()
-    if (session === undefined || !Array.isArray(session.events)) return unlocked
-    for (const event of session.events) {
-      if (event.type !== 'tool/call') continue
-      if (event.data?.name !== 'dev_tool_search') continue
-      let args
-      try {
-        args = JSON.parse(event.data.arguments)
-      } catch {
-        continue
-      }
-      if (args === null || typeof args !== 'object' || Array.isArray(args)) continue
-      const names = args.toolNames
-      if (Array.isArray(names)) for (const toolName of names) if (typeof toolName === 'string' && toolName.length > 0) unlocked.add(toolName)
-    }
-    return unlocked
-  }
+  const unlockedFor = session => session ? ctx.meshfinHistory.read(session).unlocked : []
 
   // Phase bookkeeping + think-phase context strip. Registration discipline
   // copied from the anchored presets: `prepend` keeps this the OUTERMOST
@@ -169,7 +152,7 @@ export function apply(ctx, config) {
     if (entry === undefined) return decision
     entry.turn = turn
     const subagent = (agent.session.header?.delegationDepth ?? 0) > 0
-    const firstUserTurn = !Array.isArray(agent.session.events) || !agent.session.events.some((event) => event.type === 'user/message')
+    const firstUserTurn = !ctx.meshfinHistory.read(agent.session).user
     const think = step === 0
       && (!subagent || includeSubagents)
       && (mode === 'every-turn' || firstUserTurn)

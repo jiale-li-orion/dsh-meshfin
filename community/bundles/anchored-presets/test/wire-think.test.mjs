@@ -1,3 +1,4 @@
+import { meshfinHistory } from './history-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -10,6 +11,7 @@ function register(config, options = {}) {
   const hookOptions = {}
   const warns = []
   const ctx = {
+    meshfinHistory,
     on(event, callback, opts) {
       listeners[event] = callback
       hookOptions[event] = opts

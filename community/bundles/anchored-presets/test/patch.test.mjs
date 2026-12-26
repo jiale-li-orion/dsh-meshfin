@@ -26,7 +26,7 @@ const RETIRED_ROWS = ['@deepseek-ai/dsh-workflow-worker-thread']
 /** Rows whose config fields the 0.2.1 preset composition removed. */
 const RETIRED_SUBAGENT_FIELDS = ['backgroundMode', 'enableRunInBackground']
 
-const composed = () => composeEntries([loadOverlayPatches('dsh', patchFile)])
+const composed = () => composeEntries([loadOverlayPatches('dsh', patchFile)]).filter(row => row.id !== 'meshfin-history')
 
 test('the checked-in patch matches the generator', () => {
   assert.equal(readFileSync(patchFile, 'utf8'), renderPatch())
@@ -87,6 +87,8 @@ test('helper rows address files this package exports', () => {
   assert.ok(seen.size >= 15, `only ${String(seen.size)} helper rows found`)
   // Every shipped module is reached: as a row, or as a local import of one.
   const reached = new Set(seen)
+  const host = readFileSync(join(packageDir, 'history.mjs'), 'utf8')
+  for (const match of host.matchAll(/from '\.\/helpers\/([A-Za-z0-9._-]+\.mjs)'/g)) reached.add(match[1])
   const pending = [...seen]
   while (pending.length > 0) {
     const name = pending.pop()
@@ -150,4 +152,14 @@ test('every bare plugin name exists in this source checkout', (t) => {
     }
   }
   assert.deepEqual([...missing], [])
+})
+
+test('all anchored presets retain original recent messages through the shared Host history service', () => {
+  const rows = composeEntries([loadOverlayPatches('dsh', patchFile)])
+  assert.equal(rows.filter(row => row.name === '@muwinds/dsh-anchored-presets/history.mjs').length, 1)
+  for (const preset of composed()) {
+    const engines = [...allRows(preset.config.plugins)].filter(row => row.name === '@deepseek-ai/dsh-compaction-basic')
+    assert.equal(engines.length, 1)
+    assert.equal(engines[0].config.retainTail, true)
+  }
 })
