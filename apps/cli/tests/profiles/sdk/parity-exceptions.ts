@@ -102,9 +102,12 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
   ]),
   ...desktopOnlyRows(browserApi, [
     'session-controller', 'job-controller', 'terminal-controller', 'workspace-files', 'settings-controller',
+    'workbench', 'workbench-bytes',
     'workspace-controller', 'directory-picker', 'plugin-inventory', 'open-in-app', 'shared-texture', 'session-log-download',
     'message-feedback', 'message-quotes', 'session-stats', 'session-turn-outline', 'workspace-changes', 'deepseek-chat-import',
   ]),
+  { kind: 'config', key: 'client-origin', side: 'desktop',
+    reason: 'The Web composer declares a device class with each prompt. The SDK protocol carries no browser device class.' },
   { kind: 'config', key: 'device-hub', side: 'desktop',
     reason: 'Device Hub tracks browser logins and presence for the Web client. The SDK has no browser login.' },
   ...desktopOnlyRows(desktopOnly, ['desktop-product-telemetry', 'product-analytics']),
