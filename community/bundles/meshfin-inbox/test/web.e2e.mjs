@@ -15,7 +15,7 @@ const { chromium } = createRequire(join(root, 'apps/web/package.json'))('playwri
 const launcher = join(root, 'community/inbox.sh')
 
 async function visit(env, firstBoot, work) {
-  const host = spawn('bash', [launcher, '--port', '0', '--no-open'],
+  const host = spawn('bash', [launcher, '--demo', '--port', '0', '--no-open'],
     { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
   const closed = once(host, 'exit')
   const address = Promise.withResolvers()
@@ -57,9 +57,9 @@ async function visit(env, firstBoot, work) {
   }
 }
 
-test('create, review across a Host restart and accept without a model or external delivery', async () => {
+test('manual review across a Host restart and a separate Worker draft with a keyless model', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'meshfin-inbox-web-'))
-  const env = { ...process.env, MESHFIN_INBOX_HOME: join(dir, 'profile'), TMPDIR: dir }
+  const env = { ...process.env, MESHFIN_DEMO_HOME: join(dir, 'profile'), TMPDIR: dir }
   const shot = async (page, name) => {
     if (process.env.MESHFIN_PREVIEW) {
       await delay(4200)
@@ -97,7 +97,7 @@ test('create, review across a Host restart and accept without a model or externa
       await click('返回列表')
       await item.waitFor()
       await click('新建任务')
-      await page.getByLabel('项目', { exact: true }).fill('SuperAgent')
+      await page.getByLabel('项目', { exact: true }).fill('Demo')
       await page.getByLabel('任务标题').fill('检查同一条请求在重启后是否重复执行')
       await page.getByLabel('目标与验收条件').fill('确认只保留一个工单。')
       await click('创建任务')
@@ -108,6 +108,19 @@ test('create, review across a Host restart and accept without a model or externa
       await page.locator('.mf-inbox').waitFor()
       assert.equal(await page.locator('.mf-inbox').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true)
       await shot(page, 'narrow')
+      await page.locator('.mf-inbox .ticket').first().click()
+      await click('派给 Worker')
+      await page.locator('.mf-inbox select').selectOption('Demo')
+      await shot(page, 'select')
+      await click('确认执行')
+      await page.getByText(/模拟模型已生成固定回复/).waitFor({ timeout: 30000 })
+      await page.getByRole('button', { name: '验收完成' }).waitFor()
+      assert.match(await page.locator('.mf-inbox .execution').innerText(), /session-/)
+      assert.equal(await page.locator('.mf-inbox').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true)
+      await shot(page, 'worker-narrow')
+      await page.setViewportSize({ width: 1280, height: 940 })
+      await shot(page, 'worker')
+
     })
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

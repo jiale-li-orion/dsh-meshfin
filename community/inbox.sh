@@ -8,6 +8,11 @@ if [[ ! -f "$cli" || ! -f "$root/apps/web/dist/index.html" ]]; then
   exit 1
 fi
 export DSH_HOME="${MESHFIN_INBOX_HOME:-$HOME/.local/share/meshfin/inbox}"
+if [[ "${1:-}" == --demo ]]; then
+  shift
+  export DSH_HOME="${MESHFIN_DEMO_HOME:-$HOME/.local/share/meshfin/inbox-demo}"
+  node "$root/community/bundles/meshfin-inbox/demo.mjs"
+fi
 manifest="$DSH_HOME/profiles/web/package.json"
 if [[ ! -f "$manifest" ]] || ! node --input-type=module -e '
   import { readFileSync } from "node:fs"

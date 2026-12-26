@@ -22,7 +22,18 @@ export class Store {
             CREATE INDEX ticket_history ON actions(ticket,seq);
             PRAGMA user_version = 1;
           `)
-        } else if (version !== 1) throw new Error('Unsupported Meshfin inbox schema')
+        } else if (version !== 1 && version !== 2) throw new Error('Unsupported Meshfin inbox schema')
+        if (version < 2) db.exec(`
+          CREATE TABLE runs (
+            seq INTEGER PRIMARY KEY REFERENCES actions(seq),
+            ticket TEXT NOT NULL, route TEXT NOT NULL, binding TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('active','failed','completed','stopped')),
+            session TEXT, base TEXT, worktree TEXT, finished TEXT
+          );
+          CREATE INDEX ticket_runs ON runs(ticket,seq DESC);
+          CREATE UNIQUE INDEX one_worker ON runs(ticket) WHERE status='active';
+          PRAGMA user_version = 2;
+        `)
       })
       const get = db.prepare('SELECT body FROM records WHERE kind=? AND id=?')
       const put = db.prepare('INSERT INTO records VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET body=excluded.body')

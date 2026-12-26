@@ -14,6 +14,8 @@ The Meshfin installer adds the archive, preset and task inbox bundles to a Web p
 
 The [local inbox](../../../../community/bundles/meshfin-inbox/README.md) imports only the SuperAgent domain engine. The profile database commits its decisions and the request journal in one transaction. The recorded revision guards concurrent claims. An owner can review a local draft without granting command execution or outbound access.
 
+The Host commits a run before launching its child. A ticket binds to one execution host and checkout where DSH can resume its session. Only the active run can settle. Restart marks outstanding work interrupted for owner review because a remote process may already have completed some operations before disconnecting.
+
 ## Alternatives considered
 
 - **Accept every prerelease.** This admits bundles with missing tool providers.

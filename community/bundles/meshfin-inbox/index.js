@@ -1,4 +1,5 @@
 /** Owner-only API on the host's authenticated Connection Fetch carrier. */
+import { Workers } from './workers.js'
 import { Inbox, InboxError } from './inbox.js'
 import { isAbsolute } from 'node:path'
 
@@ -14,6 +15,8 @@ export function apply(ctx, config) {
   ctx.effect(function* () {
     const inbox = new Inbox(config.directory)
     yield () => inbox.close()
+    const workers = new Workers(inbox, config.directory)
+    yield () => workers.close()
     yield ctx.connection.fetch.register({
       path: '/api/meshfin/inbox',
       methods: ['POST'],
@@ -24,9 +27,10 @@ export function apply(ctx, config) {
           request.headers.get('sec-fetch-site') === 'cross-site') return reply({ error: 'denied' }, 403)
         try {
           const body = await request.json()
+          if (body?.action === 'targets') return reply(workers.choices())
           if (body?.action === 'list') return reply(inbox.list())
           if (body?.action === 'detail') return reply(inbox.detail(body.ticket))
-          return reply(inbox.dispatch(body))
+          return reply(inbox.dispatch(body, workers))
         } catch (error) {
           if (error instanceof InboxError) return reply({ error: error.message }, error.status)
           if (error instanceof SyntaxError) return reply({ error: 'invalid' }, 400)

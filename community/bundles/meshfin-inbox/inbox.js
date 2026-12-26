@@ -19,9 +19,11 @@ function text(value, max) {
 function parse(value) {
   requireInput(value && typeof value === 'object' && !Array.isArray(value))
   const { action } = value
-  requireInput(['create', 'claim', 'append', 'draft', 'approve', 'stop'].includes(action))
+  requireInput(['run', 'create', 'claim', 'append', 'draft', 'approve', 'stop'].includes(action))
   const request = text(value.request, 128)
+  requireInput(!request.startsWith('worker:'))
   const cmd = { action, request }
+  if (action === 'run') cmd.target = text(value.target, 128)
   if (action === 'create') {
     cmd.project = text(value.project, 120)
     cmd.title = text(value.title, 200)
@@ -92,19 +94,22 @@ export class Inbox {
       if (!ticket) throw new InboxError(404, 'missing')
       const history = this.#store.db.prepare('SELECT seq, body, at FROM actions WHERE ticket=? ORDER BY seq').all(id)
         .map(({ seq, body, at }) => {
-          const { action, text } = JSON.parse(body)
-          return { seq, action, text, at }
+          const { action, text, target, changes, head } = JSON.parse(body)
+          return { seq, action, text, at, ...(target ? { target } : {}), ...(changes ? { changes } : {}), ...(head ? { head } : {}) }
         })
-      return { ...this.#summary(ticket, history.at(-1).seq), history }
+      const last = this.#last(id)
+      if (last) delete last.binding
+      return { ...this.#summary(ticket, history.at(-1).seq), history, ...(last ? { worker: last } : {}) }
     })
   }
 
   /** Accept an explicit owner command. The transport authenticates the owner before dispatch. */
-  dispatch(value) {
+  dispatch(value, workers) {
     const cmd = parse(value)
     const body = JSON.stringify(cmd)
     const store = this.#store
-    return store.atomic(() => {
+    let launch
+    const result = store.atomic(() => {
       const prior = store.db.prepare('SELECT ticket,body FROM actions WHERE request=?').get(cmd.request)
       if (prior) {
         if (prior.body !== body) throw new InboxError(409, 'reused')
@@ -112,9 +117,62 @@ export class Inbox {
       }
       const at = new Date().toISOString()
       const id = cmd.action === 'create' ? this.#create(cmd, at) : this.#change(cmd, at)
-      store.db.prepare('INSERT INTO actions(request,ticket,body,at) VALUES(?,?,?,?)').run(cmd.request, id, body, at)
+      const { lastInsertRowid: seq } = store.db.prepare('INSERT INTO actions(request,ticket,body,at) VALUES(?,?,?,?)')
+        .run(cmd.request, id, body, at)
+      if (cmd.action === 'run') {
+        const task = this.detail(id)
+        const route = workers?.resolve(cmd.target, task.project)
+        if (!route) throw new InboxError(403, 'denied')
+        const previous = this.#last(id)
+        if (previous && previous.binding !== route.binding) throw new InboxError(409, 'binding')
+        store.db.prepare(`INSERT INTO runs(seq,ticket,route,binding,status,session,base,worktree)
+          VALUES(?,?,?,?,'active',?,?,?)`).run(seq, id, route.id, route.binding,
+          previous?.session ?? null, previous?.base ?? null, previous?.worktree ?? null)
+        launch = { task, route, seq, previous }
+      }
+      if (cmd.action === 'stop') {
+        store.db.prepare("UPDATE runs SET status='stopped',finished=? WHERE ticket=? AND status='active'").run(at, id)
+      }
       return this.detail(id)
     })
+    // Side effects begin only after the dispatch and the execution identity commit.
+    if (launch) workers.start(launch)
+    if (cmd.action === 'stop') workers?.cancel(result.id)
+    return result
+  }
+
+  #last(id) {
+    return this.#store.db.prepare('SELECT * FROM runs WHERE ticket=? ORDER BY seq DESC LIMIT 1').get(id)
+  }
+
+  recordWorker(seq, { session, worktree, base }) {
+    this.#store.db.prepare(`UPDATE runs SET session=coalesce(?,session),worktree=coalesce(?,worktree),base=coalesce(?,base)
+      WHERE seq=? AND status='active'`).run(session ?? null, worktree ?? null, base ?? null, seq)
+  }
+
+  finishWorker(seq, { result, failure, changes, head }) {
+    const db = this.#store.db
+    return this.#store.atomic(() => {
+      const run = db.prepare("SELECT * FROM runs WHERE seq=? AND status='active'").get(seq)
+      if (!run) return false
+      const at = new Date().toISOString()
+      const id = run.ticket
+      const cmd = { ticket: id, request: 'worker:' + seq, revision: seq,
+        action: failure ? 'failed' : 'draft', text: failure || text(result, 16000) }
+      if (!failure && changes) cmd.changes = changes
+      if (!failure && head) cmd.head = head
+      db.prepare('UPDATE runs SET status=?,finished=? WHERE seq=?').run(failure ? 'failed' : 'completed', at, seq)
+      if (failure) this.#engine.report(id, { state: 'failed', summary: failure })
+      else this.#change(cmd, at)
+      db.prepare('INSERT INTO actions(request,ticket,body,at) VALUES(?,?,?,?)').run(cmd.request, id, JSON.stringify(cmd), at)
+      return true
+    })
+  }
+
+  recoverWorkers() {
+    for (const { seq } of this.#store.db.prepare("SELECT seq FROM runs WHERE status='active'").all()) {
+      this.finishWorker(seq, { failure: 'interrupted' })
+    }
   }
 
   #message(cmd, thread, at) {
@@ -142,7 +200,11 @@ export class Inbox {
     const assignment = latestAssignment(ticket)
     const engine = this.#engine
     if (stage === 'stopped' || stage === 'completed') throw new InboxError(409, 'closed')
-    if (cmd.action === 'stop') engine.stopTicket(id, 'Stopped by owner')
+    if (current.worker?.status === 'active' && cmd.action !== 'stop') throw new InboxError(409, 'busy')
+    if (cmd.action === 'run' && (stage === 'pending' || stage === 'running')) {
+      if (stage === 'pending') engine.assignmentStarted(id, assignment.id)
+      engine.report(id, { state: 'progress', summary: 'Worker requested' })
+    } else if (cmd.action === 'stop') engine.stopTicket(id, 'Stopped by owner')
     else if (cmd.action === 'claim' && stage === 'pending') engine.assignmentStarted(id, assignment.id)
     else if (cmd.action === 'append') {
       this.#message(cmd, ticket.origin.triggerId, at)

@@ -6,6 +6,15 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useRef } = React
     const labels = {
       zh: {
+        run: '派给 Worker', start: '确认执行', target: '执行主机和模型', active: 'Worker 正在执行',
+        working: '在独立工作树中运行，结果由你验收。', caution: '任务说明会发送给所选模型，允许修改工作树。请先核对项目。',
+        failed: '执行未完成', binding: '此任务已绑定其他工作树，请选择原主机和仓库。', busy: '已有 Worker 正在执行。',
+        interrupted: '执行被中断，请核对工作树再重试。', preparation: '无法准备独立工作树，请检查仓库与目录权限。',
+        incomplete: '未收到有效的完成结果，请检查模型、凭据及会话。', timeout: '执行超时，请检查工作树。',
+        transport: '无法连接执行环境或连接已中断。', protocol: 'Worker 返回了无效响应。',
+        oversize: '结果超长，请要求 Worker 精简报告。', execution: '执行失败，请检查运行环境。', input: '任务输入失败。',
+        checkout: '工作树', session: '执行会话', changes: '文件变化', base: '起始提交', head: '当前提交',
+        localHost: '本机', resume: '继续执行', retryRun: '重试执行',
         inbox: '任务收件箱', add: '新建任务', project: '项目', title: '任务标题', create: '创建任务', append: '补充要求',
         claim: '领取任务', draft: '提交结果草稿', approve: '验收完成', stop: '停止任务', stopConfirm: '确认停止',
         pending: '待领取', running: '处理中', review: '待验收', completed: '已完成', stopped: '已停止',
@@ -15,6 +24,15 @@ window.__ModuleLoader__.load({
         denied: '需要工作台所有者权限。', waiting: '正在读取…', retry: '重试', search: '搜索项目或标题', cancel: '取消',
       },
       en: {
+        run: 'Assign worker', start: 'Start run', target: 'Execution host and model', active: 'Worker running',
+        working: 'Runs in a separate worktree with human review.', caution: 'Instructions go to the selected model. Check the project before allowing worktree edits.',
+        failed: 'Run incomplete', binding: 'Select the original repository and host to reuse this worktree.', busy: 'A worker is already running.',
+        interrupted: 'Interrupted. Inspect the worktree before retrying.', preparation: 'Check the repository and worktree permissions.',
+        incomplete: 'No confirmed result. Check the model, credentials and session.', timeout: 'Timed out. Inspect the worktree.',
+        transport: 'Host unreachable or connection lost.', protocol: 'Unexpected worker response.',
+        oversize: 'Report too long. Ask for a shorter result.', execution: 'Check the execution environment.', input: 'Task input failed.',
+        checkout: 'Worktree', session: 'Worker session', changes: 'File changes', base: 'Base commit', head: 'Current commit',
+        localHost: 'Local', resume: 'Resume worker', retryRun: 'Retry run',
         inbox: 'Task inbox', add: 'New task', project: 'Project', title: 'Task title', create: 'Create task', append: 'Add instructions',
         claim: 'Claim task', draft: 'Submit draft', approve: 'Accept result', stop: 'Stop task', stopConfirm: 'Confirm stop',
         pending: 'Pending', running: 'In progress', review: 'In review', completed: 'Completed', stopped: 'Stopped',
@@ -28,7 +46,7 @@ window.__ModuleLoader__.load({
     const css = `
       .mf-inbox{font:13px/1.55 var(--dsw-font-family);color:var(--dsw-alias-label-primary);padding:4px 0 24px;overflow-wrap:anywhere}
       .mf-inbox *{box-sizing:border-box}
-      .mf-inbox :is(button,input,textarea){font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;padding:8px 12px}
+      .mf-inbox :is(button,input,textarea,select){font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;padding:8px 12px}
       .mf-inbox button{cursor:pointer;min-height:36px}
       .mf-inbox button:enabled:hover{background:var(--dsw-alias-interactive-bg-hover)}
       .mf-inbox button:disabled{opacity:.6;cursor:wait}
@@ -54,10 +72,18 @@ window.__ModuleLoader__.load({
       .mf-inbox article p{margin:6px 0;white-space:pre-wrap;user-select:text}
       .mf-inbox article.draft{border-color:var(--dsw-alias-chart-messages);background:var(--dsw-alias-interactive-bg-hover)}
       .mf-inbox [role=alert]{padding:10px;border-left:3px solid var(--dsw-static-amber-500)}
+      .mf-inbox select{width:100%;margin:6px 0;display:block;background:var(--dsw-alias-bg-base)}
+      .mf-inbox .execution{margin:14px 0;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px}
+      .mf-inbox .execution div{margin:5px 0;overflow-wrap:anywhere}
+      .mf-inbox .execution small{display:inline-block;min-width:74px;margin-right:8px}
+      .mf-inbox code,.mf-inbox pre{font:12px/1.6 var(--dsh-font-family-code-default,monospace);white-space:pre-wrap;user-select:text}
+      .mf-inbox .failed{border-color:var(--dsw-static-amber-500)}
       @media(pointer:coarse){.mf-inbox button{min-height:44px}}
     `
 
     function InboxPage({ copy: t }) {
+      const [targets, setTargets] = useState([])
+      const [chosen, setChosen] = useState('')
       const [rows, setRows] = useState([])
       const [ticket, setTicket] = useState(null)
       const [mode, setMode] = useState('list')
@@ -104,11 +130,26 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const executing = ticket?.worker?.status === 'active'
+      const choices = targets.filter(route => route.project === ticket?.project)
+      const selected = choices.find(route => route.id === chosen) ?? choices[0]
       const list = () => request({ action: 'list' })
       useEffect(() => {
+        const controller = new AbortController()
+        fetch('/api/meshfin/inbox', {
+          method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json', 'x-meshfin-inbox': '1' },
+          body: JSON.stringify({ action: 'targets' }),
+        }).then(response => response.ok ? response.json() : []).then(value => {
+          if (!controller.signal.aborted) setTargets(value)
+        }).catch(() => { if (!controller.signal.aborted) setError(t.unavailable) })
         void list()
-        return () => { active.current?.abort(); active.current = null }
+        return () => { controller.abort(); active.current?.abort(); active.current = null }
       }, [])
+      useEffect(() => {
+        if (!executing || mode !== 'detail' || busy || error) return
+        const timer = setTimeout(() => request({ action: 'detail', ticket: ticket.id }), 2000)
+        return () => clearTimeout(timer)
+      }, [ticket, mode, busy, error])
       function send(action, fields = {}) {
         const data = { action, ...fields, ...(ticket ? { ticket: ticket.id, revision: ticket.revision } : {}) }
         const key = JSON.stringify(data)
@@ -127,6 +168,16 @@ window.__ModuleLoader__.load({
       const shown = filtered.filter(row => filter === 'all' || row.stage === filter)
       const field = (name, label, maxLength) => h('label', null, label,
         h(name === 'text' ? 'textarea' : 'input', { name, maxLength, required: true, disabled: busy }))
+      const workerForm = h('form', { className: 'execution', onSubmit(event) {
+        event.preventDefault()
+        send('run', { target: new FormData(event.currentTarget).get('target') })
+      } }, h('label', null, t.target,
+        h('select', { name: 'target', required: true, disabled: busy, value: selected?.id ?? '', onChange: event => setChosen(event.target.value) },
+          choices.map(route => h('option', { key: route.id, value: route.id },
+            [route.host === 'local' ? t.localHost : route.host, route.provider + '/' + route.model, route.id].join(' · '))))),
+        h('div', null, h('code', null, selected?.repository)),
+        h('small', null, t.caution),
+        line(h('button', { type: 'submit', className: 'primary', disabled: busy }, t.start), button(t.cancel, () => view('detail'))))
       const form = h('form', { key: mode, onSubmit(event) {
         event.preventDefault()
         send(mode, Object.fromEntries(new FormData(event.currentTarget)))
@@ -139,7 +190,7 @@ window.__ModuleLoader__.load({
         button(t.cancel, () => view(ticket ? 'detail' : 'list'))))
 
       return h('div', { className: 'mf-inbox' },
-        h('small', null, t.local),
+        h('small', null, targets.length ? t.working : t.local),
         error && h('p', { role: 'alert' }, error),
         mode === 'list' ? h(React.Fragment, null,
           line(h('strong', null, t.inbox), button(t.refresh, list), button(t.add, () => view('create'), true)),
@@ -154,15 +205,25 @@ window.__ModuleLoader__.load({
           : ticket ? h(React.Fragment, null,
             line(button(t.back, list), badge(ticket.stage)),
             h('small', null, ticket.project), h('h3', null, ticket.title),
+            ticket.worker && h('div', { className: 'execution' },
+              h('b', { role: 'status' }, executing ? t.active : ticket.worker.route),
+              [['checkout', ticket.worker.worktree], ['session', ticket.worker.session], ['base', ticket.worker.base]]
+                .map(([name, value]) => value && h('div', { key: name }, h('small', null, t[name]), h('code', null, value)))),
             ticket.history.map(item => h('article', { key: item.seq, className: item.action },
-              h('small', null, t[item.action], ' · ', time(item.at)), item.text && h('p', null, item.text))),
+              h('small', null, t[item.action], ' · ', time(item.at)), item.target && h('p', null, item.target),
+              item.text && h('p', null, item.action === 'failed' ? t[item.text] || t.unavailable : item.text),
+              item.head && h('div', null, h('small', null, t.head + ' '), h('code', null, item.head)),
+              item.changes && h('details', null, h('summary', null, t.changes), h('pre', null, item.changes)))),
             mode === 'detail' ? line(
-              ticket.stage === 'pending' && button(t.claim, () => send('claim'), true),
-              ticket.stage === 'running' && button(t.draft, () => view('draft'), true),
+              executing && button(t.refresh, () => request({ action: 'detail', ticket: ticket.id })),
+              !executing && ['pending','running'].includes(ticket.stage) && choices.length > 0 &&
+                button(ticket.worker?.status === 'failed' ? t.retryRun : ticket.worker ? t.resume : t.run, () => { setChosen(ticket.worker?.route ?? ''); view('run') }, true),
+              !executing && ticket.stage === 'pending' && button(t.claim, () => send('claim'), true),
+              !executing && ticket.stage === 'running' && button(t.draft, () => view('draft'), true),
               ticket.stage === 'review' && button(t.approve, () => send('approve'), true),
-              !['completed','stopped'].includes(ticket.stage) && button(t.append, () => view('append')),
+              !executing && !['completed','stopped'].includes(ticket.stage) && button(t.append, () => view('append')),
               !['completed','stopped'].includes(ticket.stage) && button(t.stop, () => view('stop')))
-              : mode === 'stop' ? line(button(t.stopConfirm, () => send('stop')), button(t.cancel, () => view('detail'))) : form)
+              : mode === 'run' ? workerForm : mode === 'stop' ? line(button(t.stopConfirm, () => send('stop')), button(t.cancel, () => view('detail'))) : form)
           : form)
     }
 

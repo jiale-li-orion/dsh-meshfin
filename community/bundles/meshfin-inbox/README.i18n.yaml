@@ -3,17 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write community/bundles/meshfin-inbox/README.md
 /meshfin-task-inbox:
-  en: 7f95ce465473a54f
-  zh: d5ef83b538bfdd06
+  en: 678f4decf96ed7b1
+  zh: 269c3b425b1d6039
 /meshfin-task-inbox/run:
   en: e6870221711af173
   zh: 1fa92f21bced5a55
+/meshfin-task-inbox/assign-a-worker:
+  en: 41ba99fd41825c90
+  zh: e72a24358c1a4a5f
 /meshfin-task-inbox/review-a-task:
   en: 0e636ec07c9c6200
   zh: c23000293876a564
 /meshfin-task-inbox/storage-and-access:
-  en: 2a47998bc3790e29
-  zh: e5e61919303bf687
+  en: 88fe40280cbe1963
+  zh: b2c8f246a8d2ddb5
 /meshfin-task-inbox/development:
-  en: e48613e7565103d3
-  zh: b4e487ea3780f535
+  en: d71de81c6aa70c88
+  zh: 8113aa85a527c7e1

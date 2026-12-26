@@ -1,0 +1,24 @@
+[
+  {
+    "id": "local-flash",
+    "project": "Example",
+    "repository": "/home/user/projects/example",
+    "workRoot": "/home/user/worktrees/meshfin",
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "timeoutMs": 900000
+  },
+  {
+    "id": "train2",
+    "project": "Example",
+    "ssh": "train2",
+    "sshConfig": "/home/user/.ssh/config",
+    "node": "/opt/node/bin/node",
+    "cli": "/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js",
+    "repository": "/data/projects/example",
+    "workRoot": "/data/worktrees/meshfin",
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "timeoutMs": 1800000
+  }
+]
