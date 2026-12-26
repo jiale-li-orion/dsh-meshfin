@@ -44,7 +44,7 @@ Workers use `workspace-write`, deny calls requiring additional approval and rece
 
 ## Task memory and independent review
 
-Open **Task memory** to pin constraints. Editing them returns a pending draft to work. On a later run, a new session can reuse the checkout, original goal, current constraints, decisions, instructions and previous report. Expand the history for earlier entries.
+Open **Task memory** to pin constraints. Editing them returns a pending draft to work. On a later run, a new session can reuse the checkout, original goal, current constraints, decisions, instructions and previous report. Expand **Task memory** to read all additional instructions in order. When the worker resumes after a draft, it receives only later additions. The independent reviewer receives every addition and the current report without the previous verdict.
 
 Add `"reviewer": {"provider": "deepseek-official", "model": "deepseek-flash"}` to a target to enable a separate read-only review session. It incurs additional model usage and shares the run deadline. Fresh demo directories use fixed mock replies. Existing configurations stay unchanged.
 

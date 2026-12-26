@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { Inbox } from '../inbox.js'
 import { Workers } from '../workers.js'
+import { workerPrompt } from '../memory.js'
 
 const create = { action: 'create', request: 'one', title: 'Inspect fixture', text: 'Report test outcome', project: 'fixture' }
 const command = (task, action, more = {}) => ({ ticket: task.id, action, revision: task.revision, request: crypto.randomUUID(), ...more })
@@ -245,7 +246,7 @@ test('a malformed reviewer response is not a pass', async t => {
 
 test('an explicit decision request is held for the owner and survives a reload', async t => {
   const { box, workers, target, dir } = fixture(t)
-  const config = JSON.parse((await import('node:fs')).readFileSync(target.patch, 'utf8'))
+  const config = JSON.parse(readFileSync(target.patch, 'utf8'))
   config[0].insert[0].config.reply = 'NEEDS_DECISION: Which branch?'
   writeFileSync(target.patch, JSON.stringify(config))
   const pinned = box.dispatch(command(box.dispatch(create), 'memory', { text: 'No merges' }))
@@ -258,11 +259,52 @@ test('an explicit decision request is held for the owner and survives a reload',
     const updated = reloaded.dispatch(command(reloaded.detail(pinned.id), 'answer', { text: 'main' }))
     assert.equal(updated.memory.pinned, 'No merges')
     assert.equal(updated.memory.decisions[0].question, 'Which branch?')
-    const { workerPrompt } = await import('../memory.js')
     for (const resume of [false, true]) {
       const prompt = workerPrompt(updated, resume)
       assert.ok(prompt.includes('No merges') && prompt.includes('Which branch?') && prompt.includes('main'))
       assert.ok(prompt.includes(create.text))
     }
   } finally { reloaded.close() }
+})
+
+test('a resumed worker gets the delta while a new reviewer sees the full brief without prior verdicts', async t => {
+  const { box, workers, dir } = fixture(t)
+  const cli = join(dir, 'capture.mjs')
+  writeFileSync(cli, `
+    import { readFileSync, writeFileSync } from 'node:fs'
+    const reviewing = process.argv.includes('read-only')
+    const sessionId = reviewing ? 'session-reviewer' : 'session-worker'
+    const prompt = readFileSync(0, 'utf8')
+    writeFileSync(new URL(sessionId, import.meta.url), prompt)
+    const text = reviewing ? JSON.stringify({ verdict: 'pass', evidence: 'prior review evidence' }) : 'current report'
+    console.log(JSON.stringify({ type: 'session', sessionId, cwd: process.cwd() }))
+    console.log(JSON.stringify({ type: 'final', sessionId, text, reason: { kind: 'completed' } }))
+  `)
+  const route = {
+    resolve: (...args) => ({ ...workers.resolve(...args), cli, reviewer: { provider: 'mock', model: 'mock' } }),
+    start: job => workers.start(job),
+  }
+  const read = name => JSON.parse(readFileSync(join(dir, 'session-' + name), 'utf8').split('\n').at(-1))
+  let task = box.dispatch(create)
+  task = box.dispatch(command(task, 'append', { text: 'Keep the original' }))
+  box.dispatch(launch(task), route)
+  task = await settle(box, task.id)
+  assert.equal(task.stage, 'review')
+  task = box.dispatch(command(task, 'memory', { text: 'Do not merge' }))
+  task = box.dispatch(command(task, 'append', { text: 'Check for duplicates' }))
+  box.dispatch(launch(task), route)
+  task = await settle(box, task.id)
+  assert.equal(task.stage, 'review')
+  const worker = read('worker')
+  const review = read('reviewer')
+  assert.deepEqual(worker.updates, [{ source: 'owner', text: 'Check for duplicates' }])
+  assert.equal(worker.previousReport.review.evidence, 'prior review evidence')
+  assert.deepEqual(review.ticket, {
+    project: create.project, task: create.title, goal: create.text, source: 'owner',
+    ownerConstraints: 'Do not merge', decisions: [],
+    updates: [{ source: 'owner', text: 'Keep the original' }, ...worker.updates],
+  })
+  assert.equal(review.report, 'current report')
+  assert.doesNotMatch(JSON.stringify(review), /prior review evidence|NEEDS_DECISION/)
+  assert.deepEqual(JSON.parse(workerPrompt(task, false).split('\n').at(-1)).updates, review.ticket.updates)
 })

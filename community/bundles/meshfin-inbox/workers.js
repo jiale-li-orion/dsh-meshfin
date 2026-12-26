@@ -6,7 +6,7 @@ import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
-import { workerPrompt } from './memory.js'
+import { taskRequirements, workerPrompt } from './memory.js'
 import { InboxError } from './inbox.js'
 
 const entry = fileURLToPath(new URL('worker-entry.mjs', import.meta.url))
@@ -94,6 +94,7 @@ async function run(job, signal, update) {
       id: task.id, seq, route: { repository, workRoot, cli, patch, timeoutMs, provider, model, reviewer },
       previous: previous && { base: previous.base, session: previous.session, worktree: previous.worktree },
       prompt: workerPrompt(task, previous?.session),
+      requirements: reviewer ? taskRequirements(task) : undefined,
     }) + '\n')
     const [code] = await closed
     if (rejected) return { failure: rejected }

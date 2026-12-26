@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useRef } = React
     const labels = {
       zh: {
-        report: '结果草稿', history: '任务历史', more: '展开全文', manage: '任务操作',
+        updates: count => count + ' 条补充', report: '结果草稿', history: '任务历史', more: '展开全文', manage: '任务操作',
         memory: '固定约束', brief: '任务记忆', decision: '待决策', answer: '记录决策', question: '需要你的决策',
         revise: '需要修改', pass: '复核通过', verify: '独立复核', reviewFailed: '复核未完成，请核对证据后决定下一步。',
         checkoutChanged: '复核期间工作树发生变化，请重新检查。', noReview: '未启用独立复核',
@@ -33,7 +33,7 @@ window.__ModuleLoader__.load({
         denied: '需要工作台所有者权限。', waiting: '正在读取…', retry: '重试', search: '搜索项目或标题', cancel: '取消',
       },
       en: {
-        report: 'Draft result', history: 'Task history', more: 'Show full text', manage: 'Task controls',
+        updates: count => count === 1 ? '1 update' : count + ' updates', report: 'Draft result', history: 'Task history', more: 'Show full text', manage: 'Task controls',
         memory: 'Pin constraints', brief: 'Task memory', decision: 'Decision needed', answer: 'Record decision', question: 'Decision requested',
         revise: 'Changes requested', pass: 'Review passed', verify: 'Independent review', reviewFailed: 'Review unavailable. Check evidence before proceeding.',
         checkoutChanged: 'Checkout changed during review. Check the changes again.', noReview: 'Independent review off',
@@ -123,6 +123,22 @@ window.__ModuleLoader__.load({
       if (text.length <= 320 && text.split('\n').length <= 6) return h('p', null, text)
       const preview = Array.from(text).slice(0, 160).join('').split('\n').slice(0, 3).join('\n')
       return h('details', null, h('summary', null, preview, '… ', t.more), h('p', null, text))
+    }
+
+    function TaskMemory({ ticket, t, children }) {
+      const { goal, pinned, decisions } = ticket.memory
+      const updates = ticket.history.filter(item => item.action === 'append')
+      return h('details', { className: 'fold brief' },
+        h('summary', null, t.brief, updates.length > 0 && ' · ' + t.updates(updates.length)),
+        h('small', null, t.details), h(Paragraph, { text: goal, t }),
+        pinned && h('div', null, h('small', null, t.constraints), h(Paragraph, { text: pinned, t })),
+        updates.map(item => h('div', { key: item.seq },
+          h('small', null, item.origin ? t[item.origin.source] : t.append, ' · ', time(item.at)),
+          h(Paragraph, { text: item.text, t }))),
+        decisions.map(item => h('div', { key: item.seq },
+          h('small', null, ['reviewFailed', 'checkoutChanged'].includes(item.question) ? t[item.question] : item.question),
+          h(Paragraph, { text: item.answer, t }))),
+        children)
     }
 
     function CurrentTask({ ticket, t }) {
@@ -316,13 +332,7 @@ window.__ModuleLoader__.load({
               can('append') && button(t.append, () => view('append')))
               : mode === 'run' ? workerForm : mode === 'stop'
                 ? line(button(t.stopConfirm, () => send('stop')), button(t.cancel, () => view('detail'))) : form,
-            h('details', { className: 'fold brief' },
-              h('summary', null, t.brief),
-              h('small', null, t.details), h('p', null, ticket.memory.goal),
-              ticket.memory.pinned && h('div', null, h('small', null, t.constraints), h('p', null, ticket.memory.pinned)),
-              ticket.memory.decisions.map(item => h('div', { key: item.seq },
-                h('small', null, ['reviewFailed', 'checkoutChanged'].includes(item.question) ? t[item.question] : item.question),
-                h('p', null, item.answer))),
+            h(TaskMemory, { ticket, t },
               mode === 'detail' && can('memory') && button(t.memory, () => view('memory'))),
             ticket.history.at(-1).changes && h('details', { className: 'fold' },
               h('summary', null, t.changes), h('pre', null, ticket.history.at(-1).changes)),

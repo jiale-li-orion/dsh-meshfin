@@ -27,17 +27,30 @@ export function taskMemory(history) {
   }
 }
 
-/** Owner decisions and the original goal survive a Session change. Keep external input explicitly attributed. */
+/** A new reader needs every requirement. Only a resumed worker has already seen earlier updates. */
+export function taskRequirements(task, after = 0) {
+  const { history, memory } = task
+  return {
+    project: task.project, task: task.title, goal: memory.goal, source: task.source ?? 'owner',
+    ownerConstraints: memory.pinned,
+    decisions: memory.decisions.map(({ question, answer }) => ({ question, answer })),
+    updates: history.filter(item => item.action === 'append' && item.seq > after)
+      .map(({ text, origin }) => ({ text, source: origin?.source ?? 'owner' })),
+  }
+}
+
+/** Carry the last report only into execution. An independent review must assess the current work afresh. */
 export function workerPrompt(task, resume) {
   const { history, memory } = task
   const lastDelivery = resume ? history.findLast(item => item.action === 'draft' && item.head) : undefined
-  const updates = history.filter(item => item.action === 'append' && item.seq > (lastDelivery?.seq ?? 0))
-    .map(({ seq, text, origin }) => ({ seq, text, source: origin?.source ?? 'owner' }))
   const previous = history.find(item => item.seq === memory.report)
-  const brief = {
-    project: task.project, task: task.title, goal: memory.goal, source: task.source ?? 'owner',
-    ownerConstraints: memory.pinned, decisions: memory.decisions, updates,
-    ...(previous ? { previousReport: { status: previous.action, text: previous.text, review: previous.review } } : {}),
+  const brief = taskRequirements(task, lastDelivery?.seq)
+  if (previous) {
+    brief.previousReport = { status: previous.action, text: previous.text }
+    if (previous.review) {
+      const { verdict, evidence } = previous.review
+      brief.previousReport.review = { verdict, evidence }
+    }
   }
   return [
     'Work only in this ticket checkout. Inspect existing changes before acting. Do not publish, push, merge or contact third parties.',
