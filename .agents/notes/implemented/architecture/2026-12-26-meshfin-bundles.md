@@ -1,0 +1,22 @@
+# Agent Note: Meshfin bundles follow the installed Harness version
+
+Status: implemented
+
+English | [中文](2026-12-26-meshfin-bundles.zh.md)
+
+## Problem
+
+A preset can install successfully and still fail when its first turn loads a tool removed by upstream. A desktop shortcut can also resolve a different CLI from the one that built the Web client.
+
+## Decision
+
+The Meshfin installer adds the archive and preset bundles to a Web profile. Each declares the tested CLI prerelease in `engines.dsh`. The seven preset sources omit the retired Workflow and Ralph plugins. When running in a checkout without an explicit override or packaged launcher, the Linux and WSL launcher requires that checkout's built CLI.
+
+## Alternatives considered
+
+- **Accept every prerelease.** This admits bundles with missing tool providers.
+- **Use the system CLI for unbuilt checkouts.** This can load a different Web application and profile implementation.
+
+## Consequences
+
+Each upstream upgrade requires checking the plugin inventory and mounting the bundles before updating the version pin. The installer omits the former shared workbench and context bundle because the official runtime lacks those services. Existing profiles and historical session data require separate migration checks.

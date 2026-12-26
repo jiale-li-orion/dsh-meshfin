@@ -36,7 +36,7 @@ harness 为每个浏览器进程单独认证，并在 `dsh web: <url>` 这一行
 
 ## WSL 与 Linux
 
-`launch/wsl/meshfin-web.sh` 是 WSL 或 Linux 桌面上持有生命周期的脚本。它按以下顺序解析 harness：`MESHFIN_CMD`，然后是上两级的 `meshfin` 启动器，最后是 `PATH` 上的 `dsh`。它使用解析出的端口（`DSH_WEB_PORT`，默认 3080），读取那行已认证 URL，并依次尝试用 `cmd.exe`、`wslview`、`xdg-open` 打开。设 `MESHFIN_OPEN=official` 可跳过交接，改由 harness 自己开浏览器——在 WSLg 或 Linux 侧就有浏览器的桌面上，这是正确的选择。
+`launch/wsl/meshfin-web.sh` 是 WSL 或 Linux 桌面上持有生命周期的脚本。它按以下顺序解析 harness：`MESHFIN_CMD`，然后是上两级的 `meshfin` 启动器，在源码仓库中使用 `pnpm run build` 生成的 `apps/cli/lib/bin.js`。仓库外才回退到 `PATH` 上的 `dsh`。它使用解析出的端口（`DSH_WEB_PORT`，默认 3080），读取那行已认证 URL，并依次尝试用 `cmd.exe`、`wslview`、`xdg-open` 打开。设 `MESHFIN_OPEN=official` 可跳过交接，改由 harness 自己开浏览器——在 WSLg 或 Linux 侧就有浏览器的桌面上，这是正确的选择。
 
 ```sh
 ./launch/wsl/meshfin-web.sh            # serve on 3080

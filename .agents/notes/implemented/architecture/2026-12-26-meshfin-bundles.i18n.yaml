@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-26-meshfin-bundles.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-26-meshfin-bundles.md
+/agent-note-meshfin-bundles-follow-the-installed-harness-version:
+  en: 67e400ba8fd61812
+  zh: df75722f59c4a5f4
+/agent-note-meshfin-bundles-follow-the-installed-harness-version/problem:
+  en: 08604747f25e0ae9
+  zh: 94866e48250cfa15
+/agent-note-meshfin-bundles-follow-the-installed-harness-version/decision:
+  en: 96599b91fe9a0912
+  zh: 1670cdf880d6cbf3
+/agent-note-meshfin-bundles-follow-the-installed-harness-version/alternatives-considered:
+  en: 6816e71777718edc
+  zh: 5e68396bff64714a
+/agent-note-meshfin-bundles-follow-the-installed-harness-version/consequences:
+  en: bfad6c15a8c65164
+  zh: 9d3691c6809bfe46

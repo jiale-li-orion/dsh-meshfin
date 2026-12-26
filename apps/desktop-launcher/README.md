@@ -36,7 +36,7 @@ One console window is the server's lifetime, which is what makes "close the brow
 
 ## WSL and Linux
 
-`launch/wsl/meshfin-web.sh` is the lifetime owner for a WSL or Linux desktop. It resolves the harness in this order: `MESHFIN_CMD`, then the `meshfin` launcher two directories up, then a `dsh` on `PATH`. It serves the port it resolved (`DSH_WEB_PORT`, default 3080), reads the authenticated URL line, and hands that to `cmd.exe`, `wslview`, or `xdg-open`, in that order. Set `MESHFIN_OPEN=official` to skip the handoff and let the harness open the browser itself — the right choice under WSLg or a Linux desktop with a browser on the Linux side.
+`launch/wsl/meshfin-web.sh` is the lifetime owner for a WSL or Linux desktop. It resolves the harness in this order: `MESHFIN_CMD`, then the `meshfin` launcher two directories up, then the checkout’s `apps/cli/lib/bin.js` after `pnpm run build`. Outside a checkout it falls back to `dsh` on `PATH`. It serves the port it resolved (`DSH_WEB_PORT`, default 3080), reads the authenticated URL line, and hands that to `cmd.exe`, `wslview`, or `xdg-open`, in that order. Set `MESHFIN_OPEN=official` to skip the handoff and let the harness open the browser itself — the right choice under WSLg or a Linux desktop with a browser on the Linux side.
 
 ```sh
 ./launch/wsl/meshfin-web.sh            # serve on 3080

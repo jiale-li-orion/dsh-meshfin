@@ -51,14 +51,19 @@ case "$PORT" in '' | *[!0-9]*) PORT=3080 ;; esac
 port_open() { (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") >/dev/null 2>&1; }
 
 # Which harness to run, in order: an explicit override, the launcher of the
-# distribution this script was shipped inside (two directories up), then a `dsh`
-# on PATH for a checkout install.
+# distribution this script was shipped inside (two directories up), the checkout build, then a system launcher.
 SELF_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 DIST_ROOT="$(cd -- "$SELF_DIR/../.." && pwd)"
 if [ -n "${MESHFIN_CMD:-}" ]; then
   LAUNCH="$MESHFIN_CMD"
 elif [ -x "$DIST_ROOT/meshfin" ]; then
   LAUNCH="$DIST_ROOT/meshfin"
+elif [ -f "$DIST_ROOT/cli/src/bin.ts" ]; then
+  LAUNCH="$DIST_ROOT/cli/lib/bin.js"
+  if [ ! -x "$LAUNCH" ]; then
+    printf '[launcher] 请先在仓库根目录运行 pnpm run build。\n' >&2
+    exit 1
+  fi
 elif [ -n "$(command -v dsh || true)" ]; then
   LAUNCH="$(command -v dsh)"
 else
