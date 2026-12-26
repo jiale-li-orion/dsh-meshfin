@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write community/bundles/meshfin-inbox/README.md
+/meshfin-task-inbox:
+  en: 7f95ce465473a54f
+  zh: d5ef83b538bfdd06
+/meshfin-task-inbox/run:
+  en: e6870221711af173
+  zh: 1fa92f21bced5a55
+/meshfin-task-inbox/review-a-task:
+  en: 0e636ec07c9c6200
+  zh: c23000293876a564
+/meshfin-task-inbox/storage-and-access:
+  en: 2a47998bc3790e29
+  zh: e5e61919303bf687
+/meshfin-task-inbox/development:
+  en: e48613e7565103d3
+  zh: b4e487ea3780f535

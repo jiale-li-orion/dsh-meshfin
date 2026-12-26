@@ -2,7 +2,7 @@
  * Install the community surface into one DeepSeek Harness profile.
  *
  * Upstream 0.4.0-alpha.2 reads nothing from `$DSH_HOME/.agent-presets`: an agent
- * preset is a declaration row inside a bundle patch, so both halves of this
+ * preset is a declaration row inside a bundle patch, so the extensions in this
  * distribution ship as bundles and install through the package-manager path the
  * CLI owns:
  *
@@ -29,6 +29,7 @@ const repositoryDirectory = resolve(communityDirectory, '..')
 export const BUNDLES = Object.freeze([
   Object.freeze({ directory: 'archived-sessions', packageName: '@muwinds/dsh-archived-sessions' }),
   Object.freeze({ directory: 'anchored-presets', packageName: '@muwinds/dsh-anchored-presets' }),
+  Object.freeze({ directory: 'meshfin-inbox', packageName: '@muwinds/dsh-meshfin-inbox' }),
 ])
 
 /** Source-mode `dsh` entry point, used when `--dsh-command` is omitted. */

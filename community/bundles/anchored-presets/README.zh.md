@@ -70,7 +70,7 @@ dsh-anchored-presets/
 ## 安装
 
 ```sh
-pnpm run community:install -- --dsh-home /path/to/.dsh   # both bundles
+pnpm run community:install -- --dsh-home /path/to/.dsh   # all three bundles
 dsh plugin --profile web add ./community/bundles/anchored-presets   # this bundle only
 ```
 

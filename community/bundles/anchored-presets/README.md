@@ -70,7 +70,7 @@ So the helpers ship as `@muwinds/dsh-anchored-presets/helpers/<file>.mjs` and ev
 ## Install
 
 ```sh
-pnpm run community:install -- --dsh-home /path/to/.dsh   # both bundles
+pnpm run community:install -- --dsh-home /path/to/.dsh   # all three bundles
 dsh plugin --profile web add ./community/bundles/anchored-presets   # this bundle only
 ```
 

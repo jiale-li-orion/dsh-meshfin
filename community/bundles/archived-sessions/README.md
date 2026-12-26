@@ -14,13 +14,13 @@ Deliberately absent: in-app deletion, per-session disk paths, and a missing-arti
 
 ## Install (recommended: suite installer)
 
-From the suite root, install the archived-session bundle and the anchored-presets bundle together:
+From the suite root, install the archive, anchored presets and task inbox bundles together:
 
 ```sh
 pnpm run community:install -- --dsh-home /path/to/.dsh
 ```
 
-The installer adds both bundles to the `web` profile through `dsh plugin --profile web add <dir>`; `--update` removes a bundle before adding it again, because a running HMR session refuses an install over an installed package. Restart Harness after installation; the **Archived Sessions** page appears in the settings panel with the archive glyph.
+The installer adds the three bundles to the `web` profile through `dsh plugin --profile web add <dir>`; `--update` removes a bundle before adding it again, because a running HMR session refuses an install over an installed package. Restart Harness after installation; the **Archived Sessions** page appears in the settings panel with the archive glyph.
 
 > This pure-JS package has no `prepare` build script, so it **does not** need pnpm `allowBuilds` permission.
 

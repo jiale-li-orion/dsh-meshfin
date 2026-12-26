@@ -1,0 +1,5 @@
+- insert:
+    - id: meshfin-inbox
+      name: '@muwinds/dsh-meshfin-inbox'
+      config:
+        directory: !!js dshHomePath('state', 'meshfin-inbox', ctx.get('profileContext').name)

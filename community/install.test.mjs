@@ -78,7 +78,7 @@ test('launches the source dsh entry through tsx unless a command is given', () =
   assert.deepEqual(explicit, ['/opt/dsh', 'plugin'])
 })
 
-test('installs both bundles in order without any preset directory step', async (t) => {
+test('installs the community bundles in order without any preset directory step', async (t) => {
   const { dshHome } = await fixture(t)
   const steps = planCommands(parseArguments(['--dsh-home', dshHome], {}))
   assert.deepEqual(steps.map((step) => step.bundle), BUNDLES.map((bundle) => bundle.directory))
@@ -97,6 +97,7 @@ test('--update removes an installed bundle before adding it again', async (t) =>
     'remove @muwinds/dsh-archived-sessions',
     `add ${join(communityDirectory, 'bundles', 'archived-sessions')}`,
     `add ${join(communityDirectory, 'bundles', 'anchored-presets')}`,
+    `add ${join(communityDirectory, 'bundles', 'meshfin-inbox')}`,
   ])
   assert.deepEqual(steps[0].args.slice(3), ['plugin', '--profile', 'web', 'remove', '@muwinds/dsh-archived-sessions'])
 })
@@ -108,6 +109,7 @@ test('--update still installs a bundle the profile does not depend on', async (t
   assert.deepEqual(steps.map((step) => step.describe), [
     `add ${join(communityDirectory, 'bundles', 'archived-sessions')}`,
     `add ${join(communityDirectory, 'bundles', 'anchored-presets')}`,
+    `add ${join(communityDirectory, 'bundles', 'meshfin-inbox')}`,
   ])
 })
 

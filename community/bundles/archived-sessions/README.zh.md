@@ -14,13 +14,13 @@
 
 ## 安装（推荐：套件安装器）
 
-在套件根目录同时安装归档会话 bundle 与 anchored-presets bundle：
+在套件根目录同时安装归档会话、预设和任务收件箱三个插件包：
 
 ```sh
 pnpm run community:install -- --dsh-home /path/to/.dsh
 ```
 
-安装器通过 `dsh plugin --profile web add <dir>` 把两个 bundle 加入 `web` profile；`--update` 先移除再添加，因为运行中的 HMR 会话拒绝覆盖已安装的包。安装后重启 Harness，「归档会话」页面会出现在设置面板中（带归档图标）。
+安装器通过 `dsh plugin --profile web add <dir>` 把三个插件包加入 `web` profile；`--update` 先移除再添加，因为运行中的 HMR 会话拒绝覆盖已安装的包。安装后重启 Harness，「归档会话」页面会出现在设置面板中（带归档图标）。
 
 > 该包是纯 JS，没有 `prepare` 构建脚本，**不需要** pnpm `allowBuilds` 许可。
 

@@ -10,12 +10,15 @@ A preset can install successfully and still fail when its first turn loads a too
 
 ## Decision
 
-The Meshfin installer adds the archive and preset bundles to a Web profile. Each declares the tested CLI prerelease in `engines.dsh`. The seven preset sources omit the retired Workflow and Ralph plugins. When running in a checkout without an explicit override or packaged launcher, the Linux and WSL launcher requires that checkout's built CLI.
+The Meshfin installer adds the archive, preset and task inbox bundles to a Web profile. Each declares the tested CLI prerelease in `engines.dsh`. The seven preset sources omit the retired Workflow and Ralph plugins. When running in a checkout without an explicit override or packaged launcher, the Linux and WSL launcher requires that checkout's built CLI.
+
+The [local inbox](../../../../community/bundles/meshfin-inbox/README.md) imports only the SuperAgent domain engine. The profile database commits its decisions and the request journal in one transaction. The recorded revision guards concurrent claims. An owner can review a local draft without granting command execution or outbound access.
 
 ## Alternatives considered
 
 - **Accept every prerelease.** This admits bundles with missing tool providers.
 - **Use the system CLI for unbuilt checkouts.** This can load a different Web application and profile implementation.
+- **Mount the entire research prototype.** Its older Host APIs, execution policy and message sources would couple manual review to a live deployment.
 
 ## Consequences
 
