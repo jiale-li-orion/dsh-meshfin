@@ -47,7 +47,8 @@ export function compactionRows(ctx: Context): (sessionId: SessionId) => Compacti
       const text = event && summaryText(event)
       if (text === undefined) return t('message.compaction.notFound')
       const identity = address.kind === 'session' ? [address.sessionId] : [address.parentSessionId, address.childSessionId, address.mode]
-      ctx.sidebarRight.openContent('compaction-summary', { summaryMarkdown: text }, {
+      const sources = checkpointSources(event?.data, summarySeq, address)
+      ctx.sidebarRight.openContent('compaction-summary', { summaryMarkdown: text, ...sources }, {
         key: JSON.stringify([...identity, summarySeq]),
       })
       return null
@@ -73,4 +74,18 @@ function summaryText(event: { readonly type: string; readonly data: unknown }): 
   }
   const markdown = text.join('')
   return markdown.trim() === '' ? undefined : markdown
+}
+
+/** Missing or invalid references leave the Markdown preview usable on its own. */
+function checkpointSources(data: unknown, cut: number, session: SessionAddress) {
+  if (!data || typeof data !== 'object' || !('shadowedSeqs' in data)) return {}
+  const seqs: unknown = data.shadowedSeqs
+  if (!Array.isArray(seqs) || !seqs.length || !seqs.every(valid) || new Set(seqs).size !== seqs.length) return {}
+  const omitted = 'omittedSeqs' in data ? data.omittedSeqs : []
+  if (!Array.isArray(omitted) || !omitted.every(valid)) return {}
+  return { sources: { session, seqs, omitted } }
+
+  function valid(seq: unknown): seq is number {
+    return typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 0 && seq < cut
+  }
 }

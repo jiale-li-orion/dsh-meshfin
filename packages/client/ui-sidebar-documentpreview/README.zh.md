@@ -30,6 +30,8 @@ kind: "package-reference"
 
 压缩摘要标签显示所选聊天行提供的 Markdown。切换会话时保留标签，刷新页面后标签关闭，从原行重新打开即可再次读取对应事件。
 
+点击「查看原文」可按顺序浏览被替换的记录。每次选择只向原会话请求一页按消息对齐的历史，并仅展示所选记录的文本或工具名称。推理内容和二进制附件不显示。「未送入摘要请求」表示生成摘要时没有传入这条记录。缺少有效索引的旧摘要仍可阅读。
+
 图片拖放回调通过图片入口的注入接口从 [ui-file-drag](../ui-file-drag/README.zh.md) 获取。
 
 - **类型** —— `ctx.sidebarRightTabs.register(...)`，id 为 `@deepseek-ai/dsh-client-ui-sidebar-documentpreview`（这个实现在 tab 系统中的身份，也是其正文注册所用的键），kind `text`，匹配完整文件资源地址的 pattern，档位 `fallback`。`canOpen` 只接受 Session 地址，其中路径可为相对或绝对路径；不认领裸 `absolute` 地址。在 `extension` 或 `builtin` 档以更窄 pattern（比如 `*.png`）注册的类型接走那些地址；其他受支持文件落到这里。完整地址标识 tab，因此不同主机或不同 Session 中的同一路径会打开各自的 tab。标题只显示解码后的文件名，不含主机查询参数。keyed slot `sidebar.right.pane.tab.title` 会在标题前放置按扩展名选择的 `FileTypeIcon`。

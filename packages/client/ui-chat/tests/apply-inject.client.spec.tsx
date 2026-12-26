@@ -93,7 +93,7 @@ async function bench(initialSettings?: ChatSettings, withBrowserRegistry = true,
   )
   const events = vi.fn<ClientRemote['session']['events']>(async ({ throughSeq }) => ({
     ok: true, value: { cursor: 42, hasMore: false, records: [{ type: 'event', event: {
-      type: 'compaction/summary', seq: throughSeq ?? 42, time: 0, data: { summary: [{ type: 'text', text: '# Summary' }] },
+      type: 'compaction/summary', seq: throughSeq ?? 42, time: 0, data: { summary: [{ type: 'text', text: '# Summary' }], shadowedSeqs: [8, 2], omittedSeqs: [2] },
     } }] },
   }))
   runtime.remote.provideNamespaces({ desktopFiles: { open }, session: { events } })
@@ -493,7 +493,8 @@ describe('Chat inject API', () => {
       await row.openCompaction(42, signal)
       expect(b.events).toHaveBeenLastCalledWith({ address: { kind: 'session', sessionId: ROOT }, throughSeq: 42, maxMessages: 1 }, expect.any(AbortSignal))
       expect(b.sidebarRight.openContent).toHaveBeenCalledWith('compaction-summary',
-        { summaryMarkdown: '# Summary' }, { key: JSON.stringify([ROOT, 42]) })
+        { summaryMarkdown: '# Summary', sources: { session: { kind: 'session', sessionId: ROOT }, seqs: [8, 2], omitted: [2] } },
+        { key: JSON.stringify([ROOT, 42]) })
       const child = { parentSessionId: 'parent/1' as SessionId, childSessionId: ROOT, mode: 'continuable' as const }
       vi.spyOn(b.runtime.ctx.sessions, 'subagentAddress').mockReturnValue(child)
       await row.openCompaction(42, signal)
@@ -539,6 +540,12 @@ describe('Chat inject API', () => {
       })
       expect(await row.openCompaction(42, pending.signal)).toBeNull()
       expect(b.sidebarRight.openContent).not.toHaveBeenCalled()
+      for (const index of [{}, { shadowedSeqs: [1, 1] }, { shadowedSeqs: [42] }, { shadowedSeqs: [1], omittedSeqs: [-1] }]) {
+        const original = { ...event, data: { ...event.data, ...index } }
+        b.events.mockResolvedValueOnce({ ok: true, value: { cursor: 42, hasMore: false, records: [{ type: 'event', event: original }] } })
+        await row.openCompaction(42, signal)
+        expect(b.sidebarRight.openContent).toHaveBeenLastCalledWith('compaction-summary', { summaryMarkdown: 'summary' }, expect.anything())
+      }
     } finally { await b.runtime.dispose() }
   })
 

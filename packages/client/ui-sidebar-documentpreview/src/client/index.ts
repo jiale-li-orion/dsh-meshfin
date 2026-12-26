@@ -14,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-api-gateway/client'
 import type {} from '@deepseek-ai/dsh-api-workspace-files/remote'
 import type { WorkspaceFileParams } from '@deepseek-ai/dsh-api-workspace-files/client'
+import { checkpointSourceProvider, type CheckpointSources } from './checkpoint-source.ts'
 import { SummaryPreview, SummaryTitle } from './SummaryPreview.tsx'
 import { TextPreview } from './TextPreview.tsx'
 import type { TextPreviewInjected } from './TextPreview.tsx'
@@ -67,7 +68,7 @@ declare module '@deepseek-ai/dsh-client-ui-sidebar-right/client' {
 
   interface SidebarRightTabParamsMap {
     /** Transient Markdown supplied when a compaction row is opened. */
-    'compaction-summary': { readonly summaryMarkdown: string }
+    'compaction-summary': { readonly summaryMarkdown: string; readonly sources?: CheckpointSources }
   }
 }
 
@@ -136,6 +137,10 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
   registerOffice(ctx, config.office.get() ?? OFFICE_DEFAULTS)
   registerExcel(ctx, config.excel.get() ?? EXCEL_DEFAULTS)
   registerCode(ctx)
+  ctx.inject(['remote:session'], scope => scope.effect(
+    () => scope.resources.register(checkpointSourceProvider(scope.remote.session)),
+    'ui-sidebar-documentpreview: checkpoint sources',
+  ))
   const summaryId = '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/compaction'
   const t = ctx.locale.bind('documentMarkdown')
   ctx.effect(() => ctx.sidebarRightTabs.register({

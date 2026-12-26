@@ -596,6 +596,23 @@ describe('web e2e: seeded history renders through cold resume', () => {
       expect(await marker.getAttribute('aria-expanded')).toBeNull()
       await compareOrRefreshGolden(CHECKPOINT_SIDEBAR_EXPECTED,
         await captureStableAria(page, SUMMARY_PREVIEW, scaffold.workspaceCwd), MODE)
+      await preview.getByRole('button', { name: /View originals/ }).click()
+      const original = preview.locator('article pre')
+      await expect.poll(() => original.textContent({ timeout: 5000 })).toBe(PROMPT)
+      expect(await preview.getByRole('button', { name: 'Previous record' }).isDisabled()).toBe(true)
+      const next = preview.getByRole('button', { name: 'Next record' })
+      await next.click()
+      await expect.poll(() => original.textContent({ timeout: 5000 })).toContain('read')
+      await next.click()
+      await expect.poll(() => original.textContent({ timeout: 5000 })).toContain('alpha')
+      const jump = preview.getByRole('spinbutton', { name: 'Record number' })
+      await jump.fill('5')
+      await jump.press('Enter')
+      await expect.poll(() => original.textContent({ timeout: 5000 })).toBe('DONE')
+      expect(await next.isDisabled()).toBe(true)
+      await preview.getByRole('button', { name: 'Back to summary' }).click()
+      await preview.getByRole('heading', { name: 'Cold resume compact summary' }).waitFor()
+      expect(await preview.locator('article').count()).toBe(0)
     } finally {
       // Later cases share this page and require only the file tab, with the Sidebar closed.
       await closeCheckpointTab(column)

@@ -30,6 +30,8 @@ Preview files in the right Sidebar and choose among registered renderers. Markdo
 
 The compaction summary tab shows the Markdown supplied by the selected Chat row. It stays open across Session switches and closes on reload. Reopen the row to read the same event again.
 
+Choose **View originals** to read the covered records in order. Each selection requests a single message-aligned history page from the original Session and displays only the selected record’s text or tool names. Reasoning and binary attachments are excluded. An omission label means the summarizer did not receive that record. Older summaries without a valid index remain readable.
+
 Image drag actions arrive through the image entry’s inject face from [ui-file-drag](../ui-file-drag/README.md).
 
 - **The type** — `ctx.sidebarRightTabs.register(...)` with id `@deepseek-ai/dsh-client-ui-sidebar-documentpreview` (this implementation's identity in the tab system, and the key its body registers under), kind `text`, a whole-address file-resource pattern, band `fallback`. `canOpen` accepts only Session addresses, whose paths may be relative or absolute; bare `absolute` addresses are not claimed. A type registered at the `extension` or `builtin` band for a narrower pattern (say `*.png`) takes those addresses; other supported files land here. The full address identifies the tab, so the same path on different hosts or in different Sessions opens in separate tabs. The title uses the decoded filename without the host query. The keyed `sidebar.right.pane.tab.title` seat places its extension-specific `FileTypeIcon` before that title.
