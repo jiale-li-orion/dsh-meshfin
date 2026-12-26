@@ -1,4 +1,4 @@
-/** Local commands for a human-operated SuperAgent queue. No automatic execution or outbound channels. */
+/** Owner commands and authenticated message intake share one ticket journal. */
 import { Engine } from './core/engine.js'
 import { latestAssignment } from './core/model.js'
 import { Store } from './store.js'
@@ -21,7 +21,7 @@ function parse(value) {
   const { action } = value
   requireInput(['run', 'create', 'claim', 'append', 'draft', 'approve', 'stop'].includes(action))
   const request = text(value.request, 128)
-  requireInput(!request.startsWith('worker:'))
+  requireInput(!/^(worker|intake):/.test(request))
   const cmd = { action, request }
   if (action === 'run') cmd.target = text(value.target, 128)
   if (action === 'create') {
@@ -38,10 +38,11 @@ function parse(value) {
 }
 
 const policy = {
-  version: 'owner-local-v1', paused: false,
-  gate: trigger => trigger.source === 'local' && trigger.actor.id === 'owner' && trigger.human
-    ? { admissible: true, strength: 'explicit', basis: { via: 'listed', sender: 'owner' } }
-    : { admissible: false, reason: 'owner only' },
+  version: 'owner-and-listed-sources-v2', paused: false,
+  gate: trigger => trigger.human && (trigger.source === 'local' ? trigger.actor.id === 'owner'
+    : ['lark', 'qq', 'github'].includes(trigger.source) && trigger.meta.admitted === true)
+    ? { admissible: true, strength: 'explicit', basis: { via: 'listed', sender: trigger.actor.id } }
+    : { admissible: false, reason: 'not admitted' },
   revalidate: mandate => mandate.policyVersion === policy.version && mandate.basis.sender === 'owner',
   admitsInferred: () => false,
 }
@@ -63,7 +64,7 @@ export class Inbox {
     const repo = this.#store = new Store(directory)
     this.#engine = new Engine({
       repo, policy: () => policy,
-      scope: { scope: trigger => ({ listened: trigger.source === 'local', observed: false }) },
+      scope: { scope: trigger => ({ listened: trigger.source === 'local' || trigger.meta.admitted === true, observed: false }) },
       assessor: { request: unavailable },
       // Pending assignments and pending inputs stay in SQLite until the owner acts.
       executor: { start() {}, deliver() {}, stop() {} },
@@ -78,6 +79,7 @@ export class Inbox {
     return {
       id: ticket.id, project: ticket.mandate.scope, title: ticket.title,
       stage: stage(ticket), revision, updatedAt: ticket.updatedAt,
+      ...(ticket.mandate.actor.source === 'local' ? {} : { source: ticket.mandate.actor.source }),
     }
   }
 
@@ -94,12 +96,47 @@ export class Inbox {
       if (!ticket) throw new InboxError(404, 'missing')
       const history = this.#store.db.prepare('SELECT seq, body, at FROM actions WHERE ticket=? ORDER BY seq').all(id)
         .map(({ seq, body, at }) => {
-          const { action, text, target, changes, head } = JSON.parse(body)
-          return { seq, action, text, at, ...(target ? { target } : {}), ...(changes ? { changes } : {}), ...(head ? { head } : {}) }
+          const { action, text, target, changes, head, origin } = JSON.parse(body)
+          return { seq, action, text, at, ...(origin ? { origin } : {}), ...(target ? { target } : {}), ...(changes ? { changes } : {}), ...(head ? { head } : {}) }
         })
       const last = this.#last(id)
       if (last) delete last.binding
       return { ...this.#summary(ticket, history.at(-1).seq), history, ...(last ? { worker: last } : {}) }
+    })
+  }
+
+  /** Only the configured adapters call this method. External events can add instructions, never dispatch work. */
+  ingest(event) {
+    const { message, aliases, parent, thread, project, source, sender, location, nativeId } = event
+    const db = this.#store.db
+    return this.#store.atomic(() => {
+      const lookup = db.prepare("SELECT body FROM records WHERE kind='inbound' AND id=?")
+      const get = id => {
+        const row = id && lookup.get(id)
+        return row && JSON.parse(row.body).ticket
+      }
+      if ([message, ...aliases].some(get)) return 'duplicate'
+      const ticket = get(parent ?? thread)
+      if (parent && !ticket) return 'ignored'
+      const origin = { source, sender, location, nativeId }
+      const at = new Date().toISOString()
+      const cmd = { request: 'intake:' + message, text: text(event.text, 16000), origin }
+      let id
+      if (ticket) {
+        const current = this.detail(ticket)
+        if (current.project !== project || current.source !== source || ['completed', 'stopped'].includes(current.stage)) return 'ignored'
+        Object.assign(cmd, { action: 'append', ticket, revision: current.revision })
+        id = this.#change(cmd, at)
+      } else {
+        Object.assign(cmd, { action: 'create', project, title: text(event.title, 200) })
+        id = this.#create(cmd, at)
+      }
+      db.prepare('INSERT INTO actions(request,ticket,body,at) VALUES(?,?,?,?)').run(cmd.request, id, JSON.stringify(cmd), at)
+      const link = db.prepare("INSERT INTO records(kind,id,body) VALUES('inbound',?,?)")
+      const references = new Set([message, ...aliases])
+      if (thread && !ticket) references.add(thread)
+      for (const ref of references) link.run(ref, JSON.stringify({ ticket: id }))
+      return cmd.action
     })
   }
 
@@ -162,7 +199,10 @@ export class Inbox {
       if (!failure && changes) cmd.changes = changes
       if (!failure && head) cmd.head = head
       db.prepare('UPDATE runs SET status=?,finished=? WHERE seq=?').run(failure ? 'failed' : 'completed', at, seq)
-      if (failure) this.#engine.report(id, { state: 'failed', summary: failure })
+      if (!failure && this.detail(id).revision !== seq) {
+        cmd.action = 'superseded'
+        this.#engine.report(id, { state: 'progress', summary: 'New instructions received during execution' })
+      } else if (failure) this.#engine.report(id, { state: 'failed', summary: failure })
       else this.#change(cmd, at)
       db.prepare('INSERT INTO actions(request,ticket,body,at) VALUES(?,?,?,?)').run(cmd.request, id, JSON.stringify(cmd), at)
       return true
@@ -176,9 +216,12 @@ export class Inbox {
   }
 
   #message(cmd, thread, at) {
+    const source = cmd.origin?.source ?? 'local'
+    const original = cmd.action === 'append' ? this.#store.triggers.get(thread) : undefined
     const result = this.#engine.receive({
-      id: cmd.request, threads: [{ source: 'local', id: thread }], at, text: cmd.text,
-      human: true, source: 'local', actor: { source: 'local', id: 'owner' }, meta: {},
+      id: cmd.request, threads: original?.threads ?? [{ source, id: thread }], at, text: cmd.text,
+      human: true, source, actor: { source, id: cmd.origin?.sender ?? 'owner' },
+      meta: cmd.origin ? { ...cmd.origin, admitted: true } : {},
     })
     if (result !== 'stored') throw new InboxError(409, 'reused')
   }
@@ -186,7 +229,7 @@ export class Inbox {
   #create(cmd, at) {
     this.#message(cmd, cmd.request, at)
     const decision = this.#engine.decide(cmd.request, {
-      kind: 'accept', title: cmd.title, scope: cmd.project, reason: 'Explicit owner request',
+      kind: 'accept', title: cmd.title, scope: cmd.project, reason: cmd.origin ? 'Explicit allowlisted ticket' : 'Explicit owner request',
     })
     if (!decision.ticketId) throw new InboxError(403, 'denied')
     return decision.ticketId
@@ -200,7 +243,7 @@ export class Inbox {
     const assignment = latestAssignment(ticket)
     const engine = this.#engine
     if (stage === 'stopped' || stage === 'completed') throw new InboxError(409, 'closed')
-    if (current.worker?.status === 'active' && cmd.action !== 'stop') throw new InboxError(409, 'busy')
+    if (current.worker?.status === 'active' && cmd.action !== 'stop' && !cmd.origin) throw new InboxError(409, 'busy')
     if (cmd.action === 'run' && (stage === 'pending' || stage === 'running')) {
       if (stage === 'pending') engine.assignmentStarted(id, assignment.id)
       engine.report(id, { state: 'progress', summary: 'Worker requested' })

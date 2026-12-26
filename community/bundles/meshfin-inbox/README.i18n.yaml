@@ -8,6 +8,18 @@
 /meshfin-task-inbox/run:
   en: e6870221711af173
   zh: 1fa92f21bced5a55
+/meshfin-task-inbox/external-requests:
+  en: d82674a11b4856ae
+  zh: f5daa3a4f410d6ad
+/meshfin-task-inbox/external-requests/feishu-and-qq:
+  en: 8f09ddc6227c548e
+  zh: d95e211a326f6b31
+/meshfin-task-inbox/external-requests/github:
+  en: 1e0466ad34850ecd
+  zh: cf6545f8d4f6b7df
+/meshfin-task-inbox/external-requests/review-sources:
+  en: 94fa217e3275a646
+  zh: 59c20b019abe4a95
 /meshfin-task-inbox/assign-a-worker:
   en: 41ba99fd41825c90
   zh: e72a24358c1a4a5f
@@ -15,8 +27,8 @@
   en: 0e636ec07c9c6200
   zh: c23000293876a564
 /meshfin-task-inbox/storage-and-access:
-  en: 88fe40280cbe1963
-  zh: b2c8f246a8d2ddb5
+  en: 7fb742e2c4eb099f
+  zh: 5d3c4d22df5c28be
 /meshfin-task-inbox/development:
   en: d71de81c6aa70c88
   zh: 8113aa85a527c7e1

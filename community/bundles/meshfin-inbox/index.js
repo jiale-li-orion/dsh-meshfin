@@ -1,4 +1,5 @@
 /** Owner-only API on the host's authenticated Connection Fetch carrier. */
+import { githubRoute, imListener, readSources } from './sources.js'
 import { Workers } from './workers.js'
 import { Inbox, InboxError } from './inbox.js'
 import { isAbsolute } from 'node:path'
@@ -12,11 +13,27 @@ function reply(data, status = 200) {
 
 export function apply(ctx, config) {
   if (!config?.directory || !isAbsolute(config.directory)) throw new Error('Meshfin inbox needs an absolute state directory')
+  const sources = readSources(config.directory)
   ctx.effect(function* () {
     const inbox = new Inbox(config.directory)
     yield () => inbox.close()
     const workers = new Workers(inbox, config.directory)
     yield () => workers.close()
+    let imMounted = false
+    if (sources.im.length) {
+      ctx.inject(['im'], scope => {
+        scope.on('im/message', imListener(sources.im, inbox), { prepend: true })
+        imMounted = true
+        return () => { imMounted = false }
+      })
+    }
+    if (sources.github.length) {
+      ctx.inject(['webServer'], scope => {
+        for (const rule of sources.github) {
+          scope.effect(() => scope.webServer.register(githubRoute(rule, inbox)), 'Meshfin GitHub intake')
+        }
+      })
+    }
     yield ctx.connection.fetch.register({
       path: '/api/meshfin/inbox',
       methods: ['POST'],
@@ -28,6 +45,7 @@ export function apply(ctx, config) {
         try {
           const body = await request.json()
           if (body?.action === 'targets') return reply(workers.choices())
+          if (body?.action === 'capabilities') return reply({ targets: workers.choices(), imMissing: sources.im.length > 0 && !imMounted })
           if (body?.action === 'list') return reply(inbox.list())
           if (body?.action === 'detail') return reply(inbox.detail(body.ticket))
           return reply(inbox.dispatch(body, workers))

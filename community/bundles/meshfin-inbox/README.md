@@ -8,6 +8,28 @@ Open **Settings → Task inbox** in Meshfin Web. The inbox keeps manual work acr
 
 After building the checkout, run `bash community/inbox.sh` from its root on Linux or WSL. This installs the inbox into a dedicated Web profile on first use. The default home is `~/.local/share/meshfin/inbox`. Set `MESHFIN_INBOX_HOME` to choose another directory. Stop the foreground host with Ctrl+C. The general community installer also includes the inbox.
 
+## External requests
+
+Configure only the required routes in `$DSH_HOME/state/meshfin-inbox/web/sources.json` using the [example](sources.example.json). Restart the Host after edits. The dedicated launcher defaults to `~/.local/share/meshfin/inbox/state/meshfin-inbox/web/` for this directory. Each route fixes a project and requires explicit sender IDs. Wildcards are rejected. Test the mapping before configuring execution targets. External requests can only create or supplement tasks. They cannot start workers, approve results or publish replies.
+
+### Feishu and QQ
+
+Run `bash community/inbox.sh --im` from this checkout to install the experimental IM bundle into the selected Web profile. The installation persists. Configure the account and admission rules in Bots. Match the full bot ID including `lark:` or `qq:`, the platform chat ID and the sender’s platform ID. Restrict both chats and users. The inbox receives only messages already admitted by the IM host. For intake only, disable other automatic dispatchers and responders on that bot.
+
+Send `/ticket Check the last experiment failure` directly or mention the bot first in a group. A standalone command opens a task. Quote the request or a follow-up and use `/ticket` again to update it. Child threads use their root message. Unresolved replies are ignored. Ordinary messages continue to other listeners.
+
+### GitHub
+
+Each rule requires the numeric repository ID, full repository name and allowed numeric user IDs as strings. Generate a different random secret per repository and configure it both on GitHub and in `github-<repositoryId>.secret` beside the source file. Restrict file permissions to the owner and use at least 32 bytes. Keep secrets out of repositories, tickets and URLs.
+
+The launcher listens on loopback. Forward only `POST /meshfin/hooks/github/<repositoryId>` through a trusted HTTPS reverse proxy. Preserve the exact body, `X-Hub-Signature-256` and `X-GitHub-Event`. Keep the administration UI and the underlying port private. Select JSON and subscribe to Issues and Issue comments. Signature verification follows [GitHub’s guidance](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries). Requests are limited to 1 MiB and ticket text to 16000 characters.
+
+Prefix an opening Issue title or a new Issue comment with `/ticket `. The first matching event opens a task. Further matches update it. Pull requests, edits, bots, unauthorized authors and follow-ups to closed tickets are ignored. Redelivery is deduplicated by platform object ID. Invalid signatures return 401, ignored requests 204, and accepted or repeated requests 200.
+
+### Review sources
+
+Refresh the list for platform badges and expand **Source** to inspect the chat or repository, sender and message ID. Owners review incoming instructions before dispatch. New instructions during execution preserve the earlier report for reference only. During review they return the task to work so a new draft is required. Removing a route leaves existing tasks intact.
+
 ## Assign a worker
 
 Run `bash community/inbox.sh --demo` for an isolated example under `~/.local/share/meshfin/inbox-demo`. Create a task for project `Demo`, select **Assign worker**, check the host and model, then confirm. This uses a real Git worktree and DSH session with a fixed mock reply. Override the demo directory with `MESHFIN_DEMO_HOME`.
@@ -28,7 +50,7 @@ Create a task with a project, title, goal and acceptance criteria. Claim it, the
 
 The authenticated owner uses the Connection Fetch endpoint `POST /api/meshfin/inbox`. The client sends JSON and the `X-Meshfin-Inbox: 1` header. The Host derives the actor. Each mutation has a unique request ID and updates require the last observed revision. The same request can be retried after a lost response. Reusing its ID with different data fails.
 
-The Host writes plain text and task history to `$DSH_HOME/state/meshfin-inbox/<profile>/inbox.sqlite`. Keep credentials out of tickets. The inbox has no IM listener and never opens a prototype database. Without configured targets only manual handling is available.
+The Host writes plain text and task history to `$DSH_HOME/state/meshfin-inbox/<profile>/inbox.sqlite`. Keep credentials out of tickets. The inbox disables all external intake by default and never opens a prototype database. Without configured targets only manual handling is available.
 
 ## Development
 

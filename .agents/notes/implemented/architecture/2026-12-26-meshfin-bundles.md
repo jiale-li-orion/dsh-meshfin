@@ -16,6 +16,8 @@ The [local inbox](../../../../community/bundles/meshfin-inbox/README.md) imports
 
 The Host commits a run before launching its child. A ticket binds to one execution host and checkout where DSH can resume its session. Only the active run can settle. Restart marks outstanding work interrupted for owner review because a remote process may already have completed some operations before disconnecting.
 
+The inbox separates admission from permission to execute. The IM Host admits messages and a per-repository secret authenticates GitHub deliveries. A source rule permits intake only. The ticket, source links and journal commit together. A follow-up during execution prevents the old result from approving a changed request.
+
 ## Alternatives considered
 
 - **Accept every prerelease.** This admits bundles with missing tool providers.

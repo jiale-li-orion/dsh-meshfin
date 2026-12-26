@@ -1,0 +1,9 @@
+{
+  "im": [
+    { "bot": "lark:cli_example", "chat": "oc_example", "users": ["ou_example"], "project": "Example" },
+    { "bot": "qq:123456", "chat": "group_example", "users": ["member_example"], "project": "Example" }
+  ],
+  "github": [
+    { "repositoryId": 123456, "repository": "example/project", "users": ["987654"], "project": "Example" }
+  ]
+}

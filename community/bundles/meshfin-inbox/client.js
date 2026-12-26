@@ -6,6 +6,9 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useRef } = React
     const labels = {
       zh: {
+        disabledIm: '已配置消息来源，但 IM 服务未加载。请先启用 IM 插件。',
+        superseded: '已收到新要求 · 本次结果仅供参考', lark: '飞书', qq: 'QQ', github: 'GitHub',
+        origin: '消息来源', author: '发送人', message: '消息 ID', external: '外部请求 · 派单前请核对来源和要求。',
         run: '派给 Worker', start: '确认执行', target: '执行主机和模型', active: 'Worker 正在执行',
         working: '在独立工作树中运行，结果由你验收。', caution: '任务说明会发送给所选模型，允许修改工作树。请先核对项目。',
         failed: '执行未完成', binding: '此任务已绑定其他工作树，请选择原主机和仓库。', busy: '已有 Worker 正在执行。',
@@ -24,6 +27,9 @@ window.__ModuleLoader__.load({
         denied: '需要工作台所有者权限。', waiting: '正在读取…', retry: '重试', search: '搜索项目或标题', cancel: '取消',
       },
       en: {
+        disabledIm: 'IM sources are configured but the IM service is not loaded. Enable the IM bundle.',
+        superseded: 'New instructions arrived · Previous result', lark: 'Feishu', qq: 'QQ', github: 'GitHub',
+        origin: 'Source', author: 'Sender', message: 'Message ID', external: 'External request · Review the sender and instructions before dispatch.',
         run: 'Assign worker', start: 'Start run', target: 'Execution host and model', active: 'Worker running',
         working: 'Runs in a separate worktree with human review.', caution: 'Instructions go to the selected model. Check the project before allowing worktree edits.',
         failed: 'Run incomplete', binding: 'Select the original repository and host to reuse this worktree.', busy: 'A worker is already running.',
@@ -73,6 +79,9 @@ window.__ModuleLoader__.load({
       .mf-inbox article.draft{border-color:var(--dsw-alias-chart-messages);background:var(--dsw-alias-interactive-bg-hover)}
       .mf-inbox [role=alert]{padding:10px;border-left:3px solid var(--dsw-static-amber-500)}
       .mf-inbox select{width:100%;margin:6px 0;display:block;background:var(--dsw-alias-bg-base)}
+      .mf-inbox .source{display:inline-block;padding:1px 7px;margin-right:6px;border-radius:6px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
+      .mf-inbox details.origin{margin:6px 0;color:var(--dsw-alias-label-secondary);font-size:12px;user-select:text}
+      .mf-inbox summary{cursor:pointer}
       .mf-inbox .execution{margin:14px 0;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px}
       .mf-inbox .execution div{margin:5px 0;overflow-wrap:anywhere}
       .mf-inbox .execution small{display:inline-block;min-width:74px;margin-right:8px}
@@ -82,6 +91,7 @@ window.__ModuleLoader__.load({
     `
 
     function InboxPage({ copy: t }) {
+      const [imMissing, setImMissing] = useState(false)
       const [targets, setTargets] = useState([])
       const [chosen, setChosen] = useState('')
       const [rows, setRows] = useState([])
@@ -138,9 +148,14 @@ window.__ModuleLoader__.load({
         const controller = new AbortController()
         fetch('/api/meshfin/inbox', {
           method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json', 'x-meshfin-inbox': '1' },
-          body: JSON.stringify({ action: 'targets' }),
-        }).then(response => response.ok ? response.json() : []).then(value => {
-          if (!controller.signal.aborted) setTargets(value)
+          body: JSON.stringify({ action: 'capabilities' }),
+        }).then(async response => {
+          if (!response.ok) throw new Error('Unavailable')
+          const value = await response.json()
+          if (!controller.signal.aborted) {
+            setTargets(value.targets)
+            setImMissing(value.imMissing)
+          }
         }).catch(() => { if (!controller.signal.aborted) setError(t.unavailable) })
         void list()
         return () => { controller.abort(); active.current?.abort(); active.current = null }
@@ -159,12 +174,13 @@ window.__ModuleLoader__.load({
       function button(label, onClick, primary = false) {
         return h('button', { type: 'button', disabled: busy, onClick, className: primary ? 'primary' : '' }, label)
       }
+      const source = id => id && h('span', { className: 'source' }, t[id])
       const badge = stage => h('span', { className: 'badge ' + stage }, t[stage])
       const time = at => new Date(at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
       const line = (...items) => h('div', { className: 'line' }, ...items)
       const view = action => { setMode(action); setError('') }
       const search = query.trim().toLowerCase()
-      const filtered = rows.filter(row => (row.title + ' ' + row.project).toLowerCase().includes(search))
+      const filtered = rows.filter(row => (row.title + ' ' + row.project + ' ' + (t[row.source] || '')).toLowerCase().includes(search))
       const shown = filtered.filter(row => filter === 'all' || row.stage === filter)
       const field = (name, label, maxLength) => h('label', null, label,
         h(name === 'text' ? 'textarea' : 'input', { name, maxLength, required: true, disabled: busy }))
@@ -191,6 +207,7 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'mf-inbox' },
         h('small', null, targets.length ? t.working : t.local),
+        imMissing && h('p', { role: 'alert' }, t.disabledIm),
         error && h('p', { role: 'alert' }, error),
         mode === 'list' ? h(React.Fragment, null,
           line(h('strong', null, t.inbox), button(t.refresh, list), button(t.add, () => view('create'), true)),
@@ -200,10 +217,11 @@ window.__ModuleLoader__.load({
               t[stage], ' ', stage === 'all' ? filtered.length : filtered.filter(row => row.stage === stage).length))),
           busy ? h('p', { role: 'status' }, t.waiting) : shown.length ? shown.map(row =>
             h('button', { key: row.id, className: 'ticket', onClick: () => request({ action: 'detail', ticket: row.id }) },
-              h('span', null, h('b', null, row.title), h('small', null, row.project, ' · ', time(row.updatedAt))), badge(row.stage)))
+              h('span', null, h('b', null, row.title), h('small', null, source(row.source), row.project, ' · ', time(row.updatedAt))), badge(row.stage)))
             : !error && h('p', null, t.empty))
           : ticket ? h(React.Fragment, null,
             line(button(t.back, list), badge(ticket.stage)),
+            ticket.source && h('p', null, source(ticket.source), t.external),
             h('small', null, ticket.project), h('h3', null, ticket.title),
             ticket.worker && h('div', { className: 'execution' },
               h('b', { role: 'status' }, executing ? t.active : ticket.worker.route),
@@ -211,6 +229,10 @@ window.__ModuleLoader__.load({
                 .map(([name, value]) => value && h('div', { key: name }, h('small', null, t[name]), h('code', null, value)))),
             ticket.history.map(item => h('article', { key: item.seq, className: item.action },
               h('small', null, t[item.action], ' · ', time(item.at)), item.target && h('p', null, item.target),
+              item.origin && h('details', { className: 'origin' },
+                h('summary', null, t.origin, ' · ', t[item.origin.source], ' · ', item.origin.location),
+                h('div', null, t.author, ' · ', item.origin.sender),
+                h('div', null, t.message, ' · ', item.origin.nativeId)),
               item.text && h('p', null, item.action === 'failed' ? t[item.text] || t.unavailable : item.text),
               item.head && h('div', null, h('small', null, t.head + ' '), h('code', null, item.head)),
               item.changes && h('details', null, h('summary', null, t.changes), h('pre', null, item.changes)))),

@@ -8,6 +8,28 @@
 
 构建完成后，在 Linux 或 WSL 的仓库根目录运行 `bash community/inbox.sh`。首次启动会在独立的 Web 配置中安装收件箱。默认主目录为 `~/.local/share/meshfin/inbox`，可通过 `MESHFIN_INBOX_HOME` 更改。按 Ctrl+C 停止前台宿主。社区套件安装器也包含收件箱。
 
+## 接入外部请求
+
+在 `$DSH_HOME/state/meshfin-inbox/web/sources.json` 中按[来源示例](sources.example.json)填写要启用的规则，删除不用的来源，重启宿主后生效。独立启动器的默认目录为 `~/.local/share/meshfin/inbox/state/meshfin-inbox/web/`。项目由规则指定，发送人名单不可为空，不接受通配符。先用测试项目，确认收到的消息和项目匹配后，再配置执行目标。外部消息只能创建或补充任务，不能启动 Worker、验收或对外回复。
+
+### 飞书与 QQ
+
+从本仓库运行 `bash community/inbox.sh --im`，首次使用会在当前 Web 配置中安装上游实验性 IM 插件包，之后保留。打开「机器人」配置飞书或 QQ 的账号与准入规则。配置来源时使用机器人 ID（含 `lark:` 或 `qq:` 前缀）、平台会话 ID 和发送人的平台 ID。只允许明确指定的人和会话。收件箱沿用上游已准入的消息，无法接到被上游拒绝的消息。若只需要收件，请关闭该机器人的其他自动分发和回复功能，避免由其他插件处理普通消息。
+
+私聊发送 `/ticket 核对上次实验的失败原因`，群聊需先提及机器人。每条独立指令创建一个工单。引用原指令或其后续消息，再发送带 `/ticket` 的补充内容，会更新同一工单。原生子话题按根消息归属。无法确定原工单的引用会被忽略。普通消息继续交由其他监听器处理。
+
+### GitHub
+
+每条规则需要仓库的数字 ID、完整名称及获准用户的数字 ID 字符串。为该仓库生成独立的随机密钥，将同一值设置到 GitHub Webhook 和来源配置旁的 `github-<仓库数字ID>.secret`。文件仅限所有者读取，密钥至少 32 字节。不要将密钥放进仓库、任务或 URL。
+
+启动器仅监听回环地址。通过受控的 HTTPS 反向代理只转发 `POST /meshfin/hooks/github/<仓库数字ID>`，保留原始请求体、`X-Hub-Signature-256` 和 `X-GitHub-Event`。不要公开管理界面或整个端口。选择 JSON 格式，订阅 Issues 和 Issue comments。签名校验遵循 [GitHub 文档](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)。收件箱接受不超过 1 MiB 的请求，工单正文不超过 16000 个字符。
+
+新建 Issue 时标题以 `/ticket ` 开头，或在 Issue 中新发以该前缀开头的评论。首次匹配会建单，后续匹配归入同一 Issue。忽略 PR、编辑、机器人、未授权作者和已结束工单的新要求。重复投递按平台对象 ID 去重。签名不符返回 401，忽略返回 204，接收或重复返回 200。
+
+### 核对来源
+
+刷新列表查看平台标记，在工单中展开「消息来源」检查会话或仓库、发送人和消息 ID。外部要求仍需所有者审查。执行期间出现补充时，旧结果只作参考；待验收期间收到补充则退回处理，要求重新提交草稿。禁用来源不会清除已经写入的工单。
+
 ## 派给 Worker
 
 运行 `bash community/inbox.sh --demo` 可在独立目录 `~/.local/share/meshfin/inbox-demo` 体验。新建任务时项目填写 `Demo`，点击「派给 Worker」，核对主机和模型后确认。演示使用真实的 Git 工作树和 DSH 会话，模拟模型只返回固定文本。通过 `MESHFIN_DEMO_HOME` 可另选演示目录。
@@ -28,7 +50,7 @@ Worker 使用 `workspace-write`，拒绝需要进一步审批的调用，没有�
 
 经过认证的所有者通过 Connection Fetch 接口 `POST /api/meshfin/inbox` 操作。客户端发送 JSON 和 `X-Meshfin-Inbox: 1` 请求头。宿主确定操作人。每次写入都有唯一请求 ID，更新还必须携带上次读取的版本号。响应丢失时可以重试同一请求，用同一 ID 发送不同内容会失败。
 
-宿主将任务和历史以明文存入 `$DSH_HOME/state/meshfin-inbox/<profile>/inbox.sqlite`。请勿在工单中填写凭据。收件箱不监听即时消息，也不打开旧原型数据库。未配置执行目标时只能手动处理。
+宿主将任务和历史以明文存入 `$DSH_HOME/state/meshfin-inbox/<profile>/inbox.sqlite`。请勿在工单中填写凭据。收件箱默认关闭所有外部来源，不打开旧原型数据库。未配置执行目标时只能手动处理。
 
 ## 开发
 

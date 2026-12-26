@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createHmac } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir, hostname } from 'node:os'
 import { join } from 'node:path'
@@ -14,8 +15,8 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const { chromium } = createRequire(join(root, 'apps/web/package.json'))('playwright')
 const launcher = join(root, 'community/inbox.sh')
 
-async function visit(env, firstBoot, work) {
-  const host = spawn('bash', [launcher, '--demo', '--port', '0', '--no-open'],
+async function visit(env, firstBoot, work, args = []) {
+  const host = spawn('bash', [launcher, '--demo', ...args, '--port', '0', '--no-open'],
     { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
   const closed = once(host, 'exit')
   const address = Promise.withResolvers()
@@ -46,7 +47,7 @@ async function visit(env, firstBoot, work) {
       await page.getByRole('menuitem', { name: '设置', exact: true }).click()
       await page.getByText('任务收件箱', { exact: true }).first().click()
       await page.locator('.mf-inbox').waitFor()
-      await work(page, click)
+      await work(page, click, url)
       assert.deepEqual(errors, [])
     } finally { await browser.close() }
   } finally {
@@ -122,5 +123,76 @@ test('manual review across a Host restart and a separate Worker draft with a key
       await shot(page, 'worker')
 
     })
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a real IM waterfall and signed GitHub webhook produce owner-reviewable tasks without starting workers', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meshfin-inbox-sources-'))
+  const home = join(dir, 'profile')
+  const env = { ...process.env, MESHFIN_DEMO_HOME: home, TMPDIR: dir }
+  const state = join(home, 'state/meshfin-inbox/web')
+  const secret = crypto.randomUUID()
+  try {
+    mkdirSync(state, { recursive: true })
+    writeFileSync(join(state, 'github-123456.secret'), secret, { mode: 0o600 })
+    writeFileSync(join(state, 'sources.json'), readFileSync(new URL('../sources.example.json', import.meta.url)))
+    const feed = join(dir, 'feed.mjs')
+    writeFileSync(feed, `
+      export const name = 'inbox-test-feed'
+      export const inject = ['im', 'webServer']
+      export function apply(ctx) {
+        let sent = false
+        ctx.on('webserver/request', async (_request, _response, next) => {
+          if (!sent) {
+            sent = true
+            for (const [bot, chat, user, text] of [
+              ['lark:cli_example', 'oc_example', 'ou_example', '核对长会话压缩后的证据索引'],
+              ['qq:123456', 'group_example', 'member_example', '检查训练任务的恢复记录'],
+            ]) {
+              await ctx.waterfall('im/message', { message: {
+                chat: { bot, key: bot + '|' + chat }, key: bot + '|msg1', sender: { id: user, self: false },
+                via: 'platform', addressed: true, command: { name: 'ticket', rawInput: ' ' + text },
+              } }, async () => ({ kind: 'ignored' }))
+            }
+          }
+          await next()
+        })
+      }
+    `)
+    const patch = join(dir, 'feed.yml')
+    writeFileSync(patch, JSON.stringify([{ insert: [{ id: 'inbox-test-feed', name: feed }] }]))
+    await visit(env, true, async (page, click, url) => {
+      const webhook = new URL('/meshfin/hooks/github/123456', url)
+      const sender = { id: 987654, type: 'User' }
+      const body = JSON.stringify({
+        repository: { id: 123456, full_name: 'example/project' }, action: 'opened', sender,
+        issue: { number: 42, id: 100, title: '/ticket 修复移动端任务卡片换行', body: '验证 390 像素宽度。', user: sender },
+      })
+      const send = signature => fetch(webhook, { method: 'POST', body, headers: {
+        'content-type': 'application/json', 'x-github-event': 'issues', 'x-hub-signature-256': 'sha256=' + signature,
+      } })
+      const signature = createHmac('sha256', secret).update(body).digest('hex')
+      assert.equal((await send('0'.repeat(64))).status, 401)
+      assert.equal((await send(signature)).status, 200)
+      assert.equal((await send(signature)).status, 200)
+      await click('刷新')
+      const items = page.locator('.mf-inbox .ticket')
+      await items.nth(2).waitFor()
+      assert.equal(await items.count(), 3)
+      for (const source of ['GitHub','飞书','QQ']) assert.equal(await items.filter({ hasText: source }).count(), 1)
+      assert.equal(await items.locator('.pending').count(), 3)
+      if (process.env.MESHFIN_PREVIEW) {
+        await delay(4200)
+        await page.screenshot({ path: join(process.env.MESHFIN_PREVIEW, 'sources.png') })
+      }
+      await items.filter({ hasText: 'GitHub' }).click()
+      await page.locator('.mf-inbox details.origin summary').click()
+      assert.match(await page.locator('.mf-inbox details.origin').innerText(), /987654/)
+      assert.equal(await page.locator('.mf-inbox .execution').count(), 0)
+      await page.setViewportSize({ width: 390, height: 820 })
+      await page.locator('.mf-inbox details.origin').waitFor()
+      assert.equal(await page.locator('.mf-inbox').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true)
+      if (process.env.MESHFIN_PREVIEW) await page.screenshot({ path: join(process.env.MESHFIN_PREVIEW, 'trace.png') })
+    }, ['--im', '--patch', patch])
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
