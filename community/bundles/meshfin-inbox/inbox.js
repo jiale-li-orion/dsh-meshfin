@@ -79,6 +79,22 @@ function actionsFor(status, worker) {
   return worker?.status === 'active' ? ['stop'] : ownerActions[status]
 }
 
+// Owner attention is a list projection, never a new lifecycle state or permission.
+const priority = ['decision', 'failed', 'superseded', 'review']
+
+function attention(ticket, status, latestAction) {
+  const report = latestAssignment(ticket)?.report
+  if (status === 'running') {
+    if (report?.state === 'failed') return { kind: 'failed', reason: report.summary }
+    if (latestAction === 'superseded') return { kind: 'superseded' }
+  }
+  const text = status === 'decision' ? ticket.attention.question : status === 'review' ? report.summary : null
+  if (!text) return
+  const line = text.trim().split('\n', 1)[0]
+  const preview = Array.from(line).slice(0, 120).join('')
+  return { kind: status, preview: preview === text ? preview : preview + '…' }
+}
+
 function journalEntry({ seq, body, at }) {
   const { action, text, target, changes, head, origin, review, question } = JSON.parse(body)
   const entry = { seq, action, at }
@@ -116,10 +132,22 @@ export class Inbox {
   }
 
   list() {
-    return this.#store.db.prepare(`
-      SELECT r.body, max(a.seq) AS revision FROM records r JOIN actions a ON a.ticket = r.id
-      WHERE r.kind = 'ticket' GROUP BY r.id ORDER BY revision DESC
-    `).all().map(row => this.#summary(JSON.parse(row.body), row.revision))
+    // Seek the last action and active run through the existing ticket indexes.
+    const rows = this.#store.db.prepare(`
+      SELECT r.body, a.seq AS revision, json_extract(a.body, '$.action') AS action,
+             EXISTS(SELECT 1 FROM runs WHERE ticket=r.id AND status='active') AS executing
+      FROM records r JOIN actions a ON a.seq=(SELECT max(seq) FROM actions WHERE ticket=r.id)
+      WHERE r.kind='ticket' ORDER BY a.seq DESC
+    `).all().map(row => {
+      const ticket = JSON.parse(row.body)
+      const summary = this.#summary(ticket, row.revision)
+      const focus = attention(ticket, summary.stage, row.action)
+      if (focus) summary.focus = focus
+      if (row.executing) summary.executing = true
+      return summary
+    })
+    const rank = row => row.focus ? priority.indexOf(row.focus.kind) : priority.length
+    return rows.sort((a, b) => rank(a) - rank(b))
   }
 
   detail(id) {

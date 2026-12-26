@@ -6,6 +6,7 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useRef } = React
     const labels = {
       zh: {
+        focus: '等我处理', changed: '要求已变', clear: '暂时没有需要你处理的任务',
         updates: count => count + ' 条补充', report: '结果草稿', history: '任务历史', more: '展开全文', manage: '任务操作',
         memory: '固定约束', brief: '任务记忆', decision: '待决策', answer: '记录决策', question: '需要你的决策',
         revise: '需要修改', pass: '复核通过', verify: '独立复核', reviewFailed: '复核未完成，请核对证据后决定下一步。',
@@ -33,6 +34,7 @@ window.__ModuleLoader__.load({
         denied: '需要工作台所有者权限。', waiting: '正在读取…', retry: '重试', search: '搜索项目或标题', cancel: '取消',
       },
       en: {
+        focus: 'Needs me', changed: 'Requirements changed', clear: 'Nothing needs your attention right now',
         updates: count => count === 1 ? '1 update' : count + ' updates', report: 'Draft result', history: 'Task history', more: 'Show full text', manage: 'Task controls',
         memory: 'Pin constraints', brief: 'Task memory', decision: 'Decision needed', answer: 'Record decision', question: 'Decision requested',
         revise: 'Changes requested', pass: 'Review passed', verify: 'Independent review', reviewFailed: 'Review unavailable. Check evidence before proceeding.',
@@ -81,6 +83,9 @@ window.__ModuleLoader__.load({
       .mf-inbox .ticket{display:flex;align-items:center;text-align:left;gap:12px;width:100%;border:0;border-radius:0;border-bottom:1px solid var(--dsw-alias-border-l1);padding:13px 5px}
       .mf-inbox .ticket>span:first-child{flex:1;min-width:0}
       .mf-inbox .ticket b{display:block;font-size:14px}
+      .mf-inbox .ticket .preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5;margin:3px 0;color:var(--dsw-alias-label-secondary)}
+      .mf-inbox .ticket .badge{flex:none}
+      .mf-inbox .ticket .failed:before,.mf-inbox .ticket .changed:before{background:var(--dsw-static-amber-600)}
       .mf-inbox .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px}
       .mf-inbox .badge:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-label-tertiary)}
       .mf-inbox .running:before{background:var(--dsw-alias-chart-messages)}
@@ -110,6 +115,10 @@ window.__ModuleLoader__.load({
       .mf-inbox .execution div{margin:5px 0;overflow-wrap:anywhere}
       .mf-inbox .execution small{display:inline-block;min-width:74px;margin-right:8px}
       .mf-inbox code,.mf-inbox pre{font:12px/1.6 var(--dsh-font-family-code-default,monospace);white-space:pre-wrap;user-select:text}
+      @media(max-width:480px){
+        .mf-inbox .filters{gap:3px}
+        .mf-inbox .filters button{padding-inline:6px}
+      }
       @media(pointer:coarse){.mf-inbox button{min-height:44px}}
     `
 
@@ -176,6 +185,24 @@ window.__ModuleLoader__.load({
           item.changes && h('details', null, h('summary', null, t.changes), h('pre', null, item.changes)))))
     }
 
+    function previewText(focus, t) {
+      if (!focus) return ''
+      if (focus.kind === 'failed') return t[focus.reason] || t.failed
+      if (focus.kind === 'superseded') return t.superseded
+      if (focus.kind === 'decision' && ['checkoutChanged', 'reviewFailed'].includes(focus.preview)) return t[focus.preview]
+      return focus.preview
+    }
+
+    async function post(data, signal) {
+      const response = await fetch('/api/meshfin/inbox', {
+        method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-meshfin-inbox': '1' },
+        body: JSON.stringify(data),
+      })
+      const value = await response.json()
+      if (!response.ok) throw new Error(value.error)
+      return value
+    }
+
     function InboxPage({ copy: t }) {
       const [imMissing, setImMissing] = useState(false)
       const [targets, setTargets] = useState([])
@@ -197,16 +224,8 @@ window.__ModuleLoader__.load({
         setBusy(true)
         setError('')
         try {
-          const response = await fetch('/api/meshfin/inbox', {
-            method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json', 'x-meshfin-inbox': '1' },
-            body: JSON.stringify(data),
-          })
-          const value = await response.json()
+          const value = await post(data, controller.signal)
           if (controller.signal.aborted) return
-          if (!response.ok) {
-            setError(t[value.error] || t.unavailable)
-            return
-          }
           pending.current = null
           if (data.action === 'list') {
             setRows(value)
@@ -216,8 +235,8 @@ window.__ModuleLoader__.load({
             setTicket(value)
             setMode('detail')
           }
-        } catch {
-          if (!controller.signal.aborted) setError(t.unavailable)
+        } catch (failure) {
+          if (!controller.signal.aborted) setError(t[failure.message] || t.unavailable)
         } finally {
           if (active.current === controller) {
             active.current = null
@@ -230,14 +249,40 @@ window.__ModuleLoader__.load({
       const choices = targets.filter(route => route.project === ticket?.project)
       const selected = choices.find(route => route.id === chosen) ?? choices[0]
       const list = () => request({ action: 'list' })
+      // Refresh only mounted, visible reads. A background response cannot navigate away from a form.
+      useEffect(() => {
+        if (busy || error || (mode !== 'list' && mode !== 'detail')) return
+        const isList = mode === 'list'
+        const data = isList ? { action: 'list' } : { action: 'detail', ticket: ticket.id }
+        const polling = isList ? rows.some(row => row.executing) : executing
+        const update = isList ? setRows : setTicket
+        let controller, timer
+        function cancel() {
+          controller?.abort()
+          clearTimeout(timer)
+        }
+        async function refresh() {
+          cancel()
+          if (document.hidden || active.current) return
+          controller = new AbortController()
+          const { signal } = controller
+          try {
+            const value = await post(data, signal)
+            if (!signal.aborted && !active.current) update(value)
+          } catch {
+            if (!signal.aborted && !active.current) setError(t.unavailable)
+          }
+        }
+        if (polling && !document.hidden) timer = setTimeout(refresh, 2000)
+        document.addEventListener('visibilitychange', refresh)
+        return () => {
+          cancel()
+          document.removeEventListener('visibilitychange', refresh)
+        }
+      }, [mode, busy, error, rows, ticket])
       useEffect(() => {
         const controller = new AbortController()
-        fetch('/api/meshfin/inbox', {
-          method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json', 'x-meshfin-inbox': '1' },
-          body: JSON.stringify({ action: 'capabilities' }),
-        }).then(async response => {
-          if (!response.ok) throw new Error('Unavailable')
-          const value = await response.json()
+        post({ action: 'capabilities' }, controller.signal).then(value => {
           if (!controller.signal.aborted) {
             setTargets(value.targets)
             setImMissing(value.imMissing)
@@ -246,11 +291,6 @@ window.__ModuleLoader__.load({
         void list()
         return () => { controller.abort(); active.current?.abort(); active.current = null }
       }, [])
-      useEffect(() => {
-        if (!executing || mode !== 'detail' || busy || error) return
-        const timer = setTimeout(() => request({ action: 'detail', ticket: ticket.id }), 2000)
-        return () => clearTimeout(timer)
-      }, [ticket, mode, busy, error])
       function send(action, fields = {}) {
         const data = { action, ...fields, ...(ticket ? { ticket: ticket.id, revision: ticket.revision } : {}) }
         const key = JSON.stringify(data)
@@ -267,8 +307,19 @@ window.__ModuleLoader__.load({
       const line = (...items) => h('div', { className: 'line' }, ...items)
       const view = action => { setMode(action); setError('') }
       const search = query.trim().toLowerCase()
-      const filtered = rows.filter(row => (row.title + ' ' + row.project + ' ' + (t[row.source] || '')).toLowerCase().includes(search))
-      const shown = filtered.filter(row => filter === 'all' || row.stage === filter)
+      const filtered = rows.filter(row => [row.title, row.project, t[row.source], previewText(row.focus, t)]
+        .join(' ').toLowerCase().includes(search))
+      const counts = { all: filtered.length, focus: 0 }
+      for (const row of filtered) {
+        if (row.focus) counts.focus++
+        counts[row.stage] = (counts[row.stage] || 0) + 1
+      }
+      const showFilter = stage => {
+        if (stage === 'all' || stage === filter) return true
+        if (stage === 'decision' || stage === 'review') return counts[stage] > 0 && counts[stage] < counts.focus
+        return counts[stage] > 0
+      }
+      const shown = filtered.filter(row => filter === 'all' || (filter === 'focus' ? row.focus : row.stage === filter))
       const field = (name, label, maxLength) => h('label', null, label,
         h(name === 'text' ? 'textarea' : 'input', { name, maxLength, required: true, disabled: busy }))
       const workerForm = h('form', { className: 'execution', onSubmit(event) {
@@ -307,14 +358,17 @@ window.__ModuleLoader__.load({
         mode === 'list' ? h(React.Fragment, null,
           line(h('strong', null, t.inbox), button(t.refresh, list), button(t.add, () => view('create'), true)),
           h('input', { type: 'search', value: query, placeholder: t.search, 'aria-label': t.search, onChange: e => setQuery(e.target.value) }),
-          h('div', { className: 'line filters' }, ['all','pending','running','decision','review','completed','stopped']
-            .filter(stage => stage === 'all' || stage === filter || filtered.some(row => row.stage === stage)).map(stage =>
+          h('div', { className: 'line filters' }, ['all','focus','decision','review','pending','running','completed','stopped']
+            .filter(showFilter).map(stage =>
             h('button', { key: stage, type: 'button', 'aria-pressed': filter === stage, onClick: () => setFilter(stage) },
-              t[stage], ' ', stage === 'all' ? filtered.length : filtered.filter(row => row.stage === stage).length))),
+              t[stage], ' ', counts[stage] || 0))),
           busy ? h('p', { role: 'status' }, t.waiting) : shown.length ? shown.map(row =>
             h('button', { key: row.id, className: 'ticket', onClick: () => request({ action: 'detail', ticket: row.id }) },
-              h('span', null, h('b', null, row.title), h('small', null, source(row.source), row.project, ' · ', time(row.updatedAt))), badge(row.stage)))
-            : !error && h('p', null, t.empty))
+              h('span', null, h('b', null, row.title),
+                row.focus && h('span', { className: 'preview' }, previewText(row.focus, t)),
+                h('small', null, source(row.source), row.project, ' · ', time(row.updatedAt))),
+              badge(row.focus?.kind === 'superseded' ? 'changed' : row.focus?.kind ?? row.stage)))
+            : !error && h('p', null, filter === 'focus' && !search ? t.clear : t.empty))
           : ticket ? h(React.Fragment, null,
             line(button(t.back, list), badge(ticket.stage)),
             ticket.source && h('p', null, source(ticket.source),

@@ -8,6 +8,9 @@
 /meshfin-task-inbox/run:
   en: e6870221711af173
   zh: 1fa92f21bced5a55
+/meshfin-task-inbox/needs-me:
+  en: 1165853f2518fe74
+  zh: 8f07618279aa1322
 /meshfin-task-inbox/external-requests:
   en: d82674a11b4856ae
   zh: f5daa3a4f410d6ad
@@ -24,8 +27,8 @@
   en: 41ba99fd41825c90
   zh: e72a24358c1a4a5f
 /meshfin-task-inbox/task-memory-and-independent-review:
-  en: 67f207045d2da269
-  zh: 7166da507a07bbf0
+  en: ff217186cc7b23a2
+  zh: ccac83e67759effd
 /meshfin-task-inbox/review-a-task:
   en: 0e636ec07c9c6200
   zh: c23000293876a564

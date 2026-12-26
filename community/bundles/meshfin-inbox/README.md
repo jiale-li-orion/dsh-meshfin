@@ -8,6 +8,12 @@ Open **Settings → Task inbox** in Meshfin Web. The inbox keeps manual work acr
 
 After building the checkout, run `bash community/inbox.sh` from its root on Linux or WSL. This installs the inbox into a dedicated Web profile on first use. The default home is `~/.local/share/meshfin/inbox`. Set `MESHFIN_INBOX_HOME` to choose another directory. Stop the foreground host with Ctrl+C. The general community installer also includes the inbox.
 
+## Needs me
+
+Select **Needs me** to see decisions, failed runs, results superseded by instructions received during execution, and drafts awaiting acceptance. These groups appear in that order, newest updates first within each group. Search includes the short first-line previews of questions and drafts. Open the task for the full text.
+
+The visible inbox list refreshes while workers run. An active task also refreshes in its detail view. Switching away pauses polling and returning refreshes the view. Forms never refresh automatically.
+
 ## External requests
 
 Configure only the required routes in `$DSH_HOME/state/meshfin-inbox/web/sources.json` using the [example](sources.example.json). Restart the Host after edits. The dedicated launcher defaults to `~/.local/share/meshfin/inbox/state/meshfin-inbox/web/` for this directory. Each route fixes a project and requires explicit sender IDs. Wildcards are rejected. Test the mapping before configuring execution targets. External requests can only create or supplement tasks. They cannot start workers, approve results or publish replies.
@@ -49,6 +55,8 @@ Open **Task memory** to pin constraints. Editing them returns a pending draft to
 Add `"reviewer": {"provider": "deepseek-official", "model": "deepseek-flash"}` to a target to enable a separate read-only review session. It incurs additional model usage and shares the run deadline. Fresh demo directories use fixed mock replies. Existing configurations stay unchanged.
 
 A worker reply starting with `NEEDS_DECISION:`, a revision request or an inconclusive review waits for an owner decision. Record the decision before dispatching again. A passing review also requires `git diff --check` against the starting commit for tracked changes. This check excludes untracked files and cannot establish functional correctness. The owner still accepts the draft.
+
+The execution host compares the current commit, Git status, staged objects and metadata of modified and untracked files before and after review. Detected changes require owner attention. This check excludes ignored files and edits after review, and does not lock the checkout.
 
 ## Review a task
 

@@ -308,3 +308,36 @@ test('a resumed worker gets the delta while a new reviewer sees the full brief w
   assert.doesNotMatch(JSON.stringify(review), /prior review evidence|NEEDS_DECISION/)
   assert.deepEqual(JSON.parse(workerPrompt(task, false).split('\n').at(-1)).updates, review.ticket.updates)
 })
+
+test('a passing review cannot cover a second edit hidden by the same Git status', async t => {
+  const { box, workers, dir } = fixture(t)
+  const cli = join(dir, 'change-during-review.mjs')
+  writeFileSync(cli, `
+    import { readFileSync, writeFileSync } from 'node:fs'
+    import { execFileSync } from 'node:child_process'
+    const reviewing = process.argv.includes('read-only')
+    const sessionId = reviewing ? 'session-review' : 'session-work'
+    const prompt = readFileSync(0, 'utf8')
+    const file = prompt.includes('untracked-case') ? 'new file.txt' : 'a.txt'
+    writeFileSync(file, reviewing ? 'later' : 'first')
+    if (prompt.includes('index-case')) {
+      execFileSync('git', ['add', file])
+      writeFileSync(file, 'unchanged')
+    }
+    const text = reviewing ? JSON.stringify({ verdict: 'pass', evidence: 'checked' }) : 'done'
+    console.log(JSON.stringify({ type: 'session', sessionId, cwd: process.cwd() }))
+    console.log(JSON.stringify({ type: 'final', sessionId, text, reason: { kind: 'completed' } }))
+  `)
+  const route = {
+    resolve: (...args) => ({ ...workers.resolve(...args), cli, reviewer: { provider: 'mock', model: 'mock' } }),
+    start: job => workers.start(job),
+  }
+  for (const title of ['tracked-case', 'untracked-case', 'index-case']) {
+    const task = box.dispatch({ ...create, title, request: title })
+    box.dispatch(launch(task), route)
+    const result = await settle(box, task.id)
+    assert.equal(result.stage, 'decision', title)
+    assert.equal(result.history.at(-1).question, 'checkoutChanged')
+    assert.throws(() => box.dispatch(command(result, 'approve')), /transition/)
+  }
+})

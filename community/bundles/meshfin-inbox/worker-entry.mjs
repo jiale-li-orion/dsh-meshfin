@@ -1,6 +1,6 @@
 /** Standalone Linux execution host. One JSON request on stdin, then EOF means the supervisor left. */
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, relative, dirname, delimiter } from 'node:path'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
@@ -27,6 +27,20 @@ function git(cwd, ...args) {
   return execFileSync('git', ['-C', cwd, ...args], {
     encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1024 * 1024,
   }).trimEnd()
+}
+
+/** Git status alone cannot distinguish two successive edits of the same dirty path.
+ * Compare staged objects and file metadata without reading untracked file contents.
+ * This standalone entry also runs over SSH, so the observations stay on the execution host.
+ */
+function reviewState(cwd) {
+  const staged = git(cwd, 'diff', '--cached', '--raw', '--no-abbrev', '--no-renames', '-z', 'HEAD', '--')
+  const paths = git(cwd, 'ls-files', '--modified', '--others', '--exclude-standard', '-z')
+  const files = paths.split('\0').slice(0, -1).map(path => {
+    const stat = lstatSync(join(cwd, path), { bigint: true, throwIfNoEntry: false })
+    return stat ? [path, String(stat.ino), String(stat.ctimeNs), String(stat.mtimeNs), String(stat.size), String(stat.mode)] : [path]
+  })
+  return JSON.stringify([staged, files])
 }
 
 function prepare({ route, id, previous }) {
@@ -118,6 +132,7 @@ async function execute(job) {
 
   const review = { verdict: 'unavailable', model: reviewer.provider + '/' + reviewer.model, evidence: 'reviewFailed' }
   try {
+    const before = reviewState(worktree)
     const reviewHome = join(dir, 'review-' + job.seq)
     mkdirSync(reviewHome, { mode: 0o700 })
     const request = [
@@ -146,7 +161,7 @@ async function execute(job) {
       review.verdict = review.diffCheck
       review.evidence = (error.stdout || '').trim().slice(0, 4000) || 'reviewFailed'
     }
-    if (head !== git(worktree, 'rev-parse', 'HEAD') || changes !== status()) {
+    if (head !== git(worktree, 'rev-parse', 'HEAD') || changes !== status() || before !== reviewState(worktree)) {
       review.verdict = 'unavailable'
       review.evidence = 'checkoutChanged'
     }

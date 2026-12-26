@@ -22,6 +22,8 @@ The inbox uses SuperAgent ticket stages and pending questions. One set of owner 
 
 Pre-execution tool approval cannot verify completed work. Live questions alone cannot preserve a decision request across restarts. Review reuses the DSH read-only runner and Git diff checks. Each reviewer starts a new session and reads the complete set of instructions from the journal. Only a resumed worker can rely on earlier deliveries. Execution instructions and the previous verdict stay out of the review request. The owner decides whether to accept the result.
 
+The inbox derives owner attention from SuperAgent questions, the latest assignment report and the SQLite journal. Indexed lookups retrieve the last action and active run without replaying each history. Ordering and filtering grant no authority. Review compares staged objects and file metadata locally on the execution host because a second edit can leave the Git status letters unchanged.
+
 ## Alternatives considered
 
 - **Accept every prerelease.** This admits bundles with missing tool providers.
