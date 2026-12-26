@@ -9,8 +9,8 @@
   en: 066f9812e4654a0e
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: bc5ead7a469832ae
-  zh: 0a79862a99629c83
+  en: bd9b4d1d59b36c2c
+  zh: e37da646844dc3e6
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -354,8 +354,20 @@
   en: dea62d26fb18ff68
   zh: dea62d26fb18ff68
 /tool-schema-catalog/deepseek-ai-dsh-tool-todo/todo-write:
-  en: 5cc19600afcd3e98
-  zh: 3740c4a584cde8a5
+  en: 51029877dabb3418
+  zh: 70526c1f0cbcaa00
+/tool-schema-catalog/deepseek-ai-dsh-tool-workbench:
+  en: 7e0b3c81ab84c521
+  zh: 7e0b3c81ab84c521
+/tool-schema-catalog/deepseek-ai-dsh-tool-workbench/workbench-close:
+  en: 80d731ec1cc2000d
+  zh: 50235730f781fd32
+/tool-schema-catalog/deepseek-ai-dsh-tool-workbench/workbench-open:
+  en: 3f33f2eea6effd14
+  zh: b037b04cc1b068d0
+/tool-schema-catalog/deepseek-ai-dsh-tool-workbench/workbench-status:
+  en: 2e8c00b0404bda78
+  zh: 7d541352d18acd53
 /tool-schema-catalog/deepseek-ai-dsh-experimental-tool-worktree:
   en: d5f5679abe86e316
   zh: d5f5679abe86e316

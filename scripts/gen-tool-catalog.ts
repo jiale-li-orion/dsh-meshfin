@@ -85,6 +85,8 @@ import * as StagehandBrowserTools from '@deepseek-ai/dsh-experimental-browser-us
 import TeamService from '@deepseek-ai/dsh-agent-team'
 import * as ToolTeam from '@deepseek-ai/dsh-tool-agent-team'
 import * as ToolTodo from '@deepseek-ai/dsh-tool-todo'
+import * as ToolWorkbench from '@deepseek-ai/dsh-tool-workbench'
+import type WorkbenchService from '@deepseek-ai/dsh-workbench'
 import type PluginManager from '@deepseek-ai/dsh-plugin-manager'
 import * as PluginManagerTools from '@deepseek-ai/dsh-plugin-manager/tools'
 import type PluginMarket from '@deepseek-ai/dsh-plugin-market'
@@ -748,6 +750,19 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'todo_write is session-owned state; UIs render the latest todo/write event as a checklist. `allowParallelInProgress` is required with no default, so the catalog states its choice: `true`, whose description invites several `in_progress` items. A deployment choosing `false` receives the same tool with a description asking for exactly one active task.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-tool-workbench',
+    dir: 'tool-workbench',
+    source: 'packages/workbench/tool-workbench/src/index.ts',
+    requires: ['ctx.tools', 'ctx.workbench'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      // Schema collection registers the tools without reading or changing the view.
+      ctx.provide('workbench', {} as WorkbenchService)
+      await ctx.plugin(ToolWorkbench)
+    },
+    note: 'The browser and agent share one workbench view. Each committed change emits `workbench/changed`.',
   },
   {
     pkg: '@deepseek-ai/dsh-experimental-tool-worktree',

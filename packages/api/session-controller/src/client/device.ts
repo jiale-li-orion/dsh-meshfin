@@ -1,4 +1,4 @@
-/** Browser-owned client-class sampling for prompt RPC provenance. */
+/** The browser reports its client class with each prompt RPC. */
 
 import type { ClientDevice } from '@deepseek-ai/dsh-llm'
 

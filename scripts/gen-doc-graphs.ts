@@ -615,6 +615,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Projects the user-settings seam onto the generated Remote namespace: the read is always redacted and every refusal is classified here, not on the seam Definition.',
   },
   {
+    key: 'workbench',
+    pkg: 'workbench',
+    title: 'Shared workbench view',
+    mode: 'service',
+    consumers: ['tool-workbench', 'workbench-bytes'],
+    note: 'The browser and agent share the committed view and receive its updates.',
+  },
+  {
     key: 'workspaceFiles',
     pkg: 'api-workspace-files',
     title: 'Host workspace file Remote service',

@@ -13,8 +13,6 @@ Desktop and Web interactions follow the [product analytics policy](../product-an
 
 `ui-conversation` owns target-neutral Conversation assembly and the shared browser shell. It consumes Session Controller `SessionEventLikeEntry` feeds, exposes React-free registries and per-Session bindings through `ctx.uiConversation`, and contributes the `useConversation`, `useInput`, and `inputActions` standard props through `ctx.uiSession`. It also owns the per-session durable image URL cache: `ctx.uiConversation.imageUrl(sessionId, attachment)` resolves one Gateway-authorized browser URL per attachment and revokes it with the Session binding, so every Conversation target shares one `session.attachment` read. Concrete targets such as Chat are separate packages that register their own Definitions, snapshot builders, Views, and renderers.
 
-Open the percentage below the composer to check estimated space left before reply reservations. The panel compares the projected next input with the last provider sample. Category shares use a separate estimate. In an idle, empty composer with command access, **Insert /compact** stages the command for review. Sending it invokes the configured command.
-
 ## Table of Contents
 
 - [Conversation assembly](#conversation-assembly)
@@ -75,6 +73,8 @@ The existing semantic `DraftSnapshot` retains quote text and clipboard-coordinat
 
 <a id="shell-and-standard-props"></a>
 ## Shell and standard props
+
+Open the percentage below the composer to check estimated space left before reply reservations. The panel compares the projected next input with the last provider sample. Category shares use a separate estimate. In an idle, empty composer with command access, **Insert /compact** stages the command for review. Sending it invokes the configured command.
 
 The root-scoped `conversation.hero.frame` hoc Slot wraps the scroll body in every phase, so its layers never remount the composer when the home ends. Its owner props carry `hero`, true only for the blank home of a standalone Conversation. Layers keep the scroll body a direct flex item of the body, for example with `display: contents`. On the home, the Conversation root, which paints the background, isolates stacking: a layer decoration at negative `z-index` paints above that background and below all Conversation content, including composer takeovers. Other phases leave the root out of the stacking order, so unportaled Conversation popovers can still rise above AppFrame chrome that floats over the column. Layers own their own input handling. With no occupant, the body is unchanged.
 

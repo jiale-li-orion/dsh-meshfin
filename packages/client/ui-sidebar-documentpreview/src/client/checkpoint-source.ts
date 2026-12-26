@@ -26,6 +26,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 const PREFIX = 'dsh-resource://checkpoint-source/'
 
 /**
+ * Bind a checkpoint reference to its source conversation and event.
  * @param session - The original Chat row's address, including a child's parent and mode.
  * @param seq - Exact event selected from the checkpoint.
  * @returns A resource identity independent of the currently selected conversation.
@@ -87,6 +88,7 @@ function original(event: SessionWireEvent): Original | null {
 }
 
 /**
+ * Read only the selected original message through the Session history API.
  * @param remote - Authorized Session history reader.
  * @returns A provider that discards adjacent records and cancels when the viewer releases it.
  */

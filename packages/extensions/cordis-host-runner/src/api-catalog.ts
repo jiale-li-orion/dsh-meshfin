@@ -6441,6 +6441,43 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'workbench',
+    summary: 'The shared workbench service: one mutable view, one commit path, one event.',
+    description: 'The shared workbench service: one mutable view, one commit path, one event. The view carries no session identity, so every Remote call touches the built-in `global` resource and the package registers no resource kind.',
+    methods: [
+      {
+        signature: '@Remote(\'state\') state(): WorkbenchView',
+        description: 'Read the current view.',
+        parameters: [],
+        returns: 'a detached copy of the committed view.',
+      },
+      {
+        signature: '@Remote(\'open\') open(panelId: string | null): WorkbenchView',
+        description: 'Open the workbench, optionally selecting a panel.',
+        parameters: [{ name: 'panelId', description: 'panel id to select, or null to keep the current selection.' }],
+        returns: 'the committed view.',
+      },
+      {
+        signature: '@Remote(\'close\') close(): WorkbenchView',
+        description: 'Close the workbench. The selection is kept, so reopening returns to it.',
+        parameters: [],
+        returns: 'the committed view.',
+      },
+      {
+        signature: '@Remote(\'select\') select(panelId: string): WorkbenchView',
+        description: 'Select a panel and open the workbench.',
+        parameters: [{ name: 'panelId', description: 'panel id to select.' }],
+        returns: 'the committed view.',
+      },
+      {
+        signature: '@Remote(\'toggle\') toggle(): WorkbenchView',
+        description: 'Toggle the workbench column: open with the current selection, or close.',
+        parameters: [],
+        returns: 'the committed view.',
+      },
+    ],
+  },
+  {
     key: 'workingDirectory',
     summary: 'One owner for each Session\'s directory and its model-visible changes.',
     description: 'One owner for each Session\'s directory and its model-visible changes.\n\nA Session works in one directory. Relative paths resolve from it, and it is the workspace root that the write boundary, file views, and discovery follow. Only Host operations move it, through set or the recovery of ensure. The `working-directory/change` events of a log written while the model could move the directory do not move it. The service also records the execution host a Session\'s tool calls run on, which set and setHost select.',
@@ -7784,6 +7821,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'request', description: 'original upgrade request.' }, { name: 'socket', description: 'transport owned by the upgrade.' }, { name: 'head', description: 'bytes received after the HTTP headers.' }, { name: 'peer', description: 'authenticated identity, absent for anonymous admission.' }, { name: 'next', description: 'delegate to the next listener or protocol handler.' }],
   },
   {
+    name: 'workbench/changed',
+    mode: 'emit',
+    signature: '\'workbench/changed\'(view: WorkbenchView): void',
+    summary: 'The shared workbench view changed.',
+    description: 'The shared workbench view changed. Emitted on every commit — a browser gesture, an agent tool call, or a Remote call — so a client can apply the committed value instead of deriving its own.',
+    parameters: [{ name: 'view', description: 'the committed view state.' }],
+  },
+  {
     name: 'working-directory/access',
     mode: 'waterfall',
     signature: '\'working-directory/access\'( request: { agent: Agent path: string | null signal: AbortSignal /** * Execution host the access would select for the Session\'s following tool calls: `null` for the local * machine, and absent when the access names none. */ host?: WorkingDirectoryHost | null }, next: () => Promise<string>, ): Promise<string>',
@@ -8514,6 +8559,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ClientArtifactBaseline',
     declaration: 'export interface ClientArtifactBaseline {\n    readonly path: string;\n    readonly mtimeMs: number;\n    readonly ctimeMs: number;\n    readonly size: number;\n}',
+  },
+  {
+    name: 'ClientDevice',
+    declaration: 'export type ClientDevice = \'mobile-app\' | \'mobile-browser\' | \'desktop-browser\';',
   },
   {
     name: 'ClientIsolation',
@@ -12977,7 +13026,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SessionPromptRequest',
-    declaration: 'export interface SessionPromptRequest {\n    readonly requestId: SessionRequestId;\n    readonly sessionId: SessionId;\n    readonly mode: \'queue\' | \'steer\';\n    readonly content: readonly PromptContentPart[];\n    readonly clientTimeZone?: string;\n}',
+    declaration: 'export interface SessionPromptRequest {\n    readonly requestId: SessionRequestId;\n    readonly sessionId: SessionId;\n    readonly mode: \'queue\' | \'steer\';\n    readonly content: readonly PromptContentPart[];\n    readonly clientTimeZone?: string;\n    readonly clientDevice?: ClientDevice;\n}',
   },
   {
     name: 'SessionPromptValue',
@@ -14822,6 +14871,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WeeklyScheduleRecord',
     declaration: 'export interface WeeklyScheduleRecord {\n    readonly id: ScheduleId;\n    readonly kind: \'weekly\';\n    readonly title: string;\n    readonly prompt: string;\n    readonly time: string;\n    readonly timeZone: string;\n    readonly weekdays: number[];\n    readonly scheduledAt: string;\n}',
+  },
+  {
+    name: 'WorkbenchView',
+    declaration: 'export interface WorkbenchView {\n    open: boolean;\n    active: string | null;\n}',
   },
   {
     name: 'WorkingDirectoryHost',

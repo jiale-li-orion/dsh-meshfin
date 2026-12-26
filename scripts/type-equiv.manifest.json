@@ -1964,6 +1964,16 @@
       "source": "packages/storage/storage-domain/src/events.ts"
     },
     {
+      "doc": "docs/subsystems/workbench.md",
+      "symbol": "WorkbenchView",
+      "source": "packages/workbench/workbench/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/workbench.md",
+      "symbol": "FencedSessionPath",
+      "source": "packages/workbench/workbench/src/fence.ts"
+    },
+    {
       "doc": "docs/subsystems/workspace.md",
       "symbol": "WorkspaceId",
       "source": "packages/workspace/workspace/src/types.ts"
