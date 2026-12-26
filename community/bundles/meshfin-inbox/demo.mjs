@@ -21,10 +21,16 @@ if (!existsSync(config)) {
   }
   writeFileSync(patch, JSON.stringify([{ insert: [{
     id: 'demo-model', name: mock,
-    config: { reply: 'Meshfin demo · 模拟模型已生成固定回复。未修改代码，请检查工作树和会话信息后验收。' },
+    config: { reply: 'Meshfin demo · 模拟模型已生成固定回复。未修改代码。' },
+  }] }]), { mode: 0o600 })
+  const review = join(settings, 'review.yml')
+  writeFileSync(review, JSON.stringify([{ insert: [{
+    id: 'demo-review', name: mock,
+    config: { reply: JSON.stringify({ verdict: 'pass', evidence: '模拟复核 · 仅验证独立会话与结果回填，不代表真实代码通过验收。' }) },
   }] }]), { mode: 0o600 })
   writeFileSync(config, JSON.stringify([{
     id: 'Demo', project: 'Demo', repository: repo, workRoot: join(home, 'workers'), provider: 'mock', model: 'mock', patch,
+    reviewer: { provider: 'mock', model: 'mock', patch: review },
   }], null, 2), { mode: 0o600, flag: 'wx' })
 }
 console.log('Meshfin demo · 设置 → 任务收件箱 → 新建任务 → 项目填写 Demo → 派给 Worker')

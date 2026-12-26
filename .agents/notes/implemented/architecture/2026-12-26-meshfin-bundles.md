@@ -18,6 +18,10 @@ The Host commits a run before launching its child. A ticket binds to one executi
 
 The inbox separates admission from permission to execute. The IM Host admits messages and a per-repository secret authenticates GitHub deliveries. A source rule permits intake only. The ticket, source links and journal commit together. A follow-up during execution prevents the old result from approving a changed request.
 
+The inbox uses SuperAgent ticket stages and pending questions. One set of owner actions governs the UI and transactional writes. The journal reconstructs the goal, pinned constraints and answered questions across model sessions. The UI shows task content and evidence while machine records retain internal identifiers.
+
+Pre-execution tool approval cannot verify completed work. Live questions alone cannot preserve a decision request across restarts. Review reuses the DSH read-only runner and Git diff checks. The review session is separate from execution and acceptance remains with the owner.
+
 ## Alternatives considered
 
 - **Accept every prerelease.** This admits bundles with missing tool providers.

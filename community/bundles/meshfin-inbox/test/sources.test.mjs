@@ -143,3 +143,24 @@ test('configuration defaults to off and rejects wildcard, overlapping, and unpro
   assert.equal(read({ im: [im], github: [github] }).github[0].secret, secret)
   assert.ok(!JSON.stringify(readSources(dir)).includes(secret))
 })
+
+test('an external reply cannot answer an owner question or restore an obsolete draft', t => {
+  const { inbox } = fixture(t)
+  githubEvent(rule, 'issues', payload, inbox)
+  const [task] = inbox.list()
+  const active = inbox.dispatch(cmd(task, 'run', { target: 'test' }), {
+    resolve: () => ({ id: 'test', binding: 'test' }), start() {},
+  })
+  inbox.finishWorker(active.worker.seq, { result: 'NEEDS_DECISION: Where?', question: 'Where?' })
+  githubEvent(rule, 'issue_comment', comment(1, 'approved'), inbox)
+  const waiting = inbox.detail(task.id)
+  assert.equal(waiting.stage, 'decision')
+  assert.deepEqual(waiting.actions, ['answer', 'stop'])
+  const answered = inbox.dispatch(cmd(waiting, 'answer', { text: 'Here' }))
+  const draft = inbox.dispatch(cmd(answered, 'draft', { text: 'done' }))
+  const changed = inbox.dispatch(cmd(draft, 'memory', { text: 'Additional tests required' }))
+  assert.equal(changed.stage, 'running')
+  assert.equal(changed.actions.includes('approve'), false)
+  assert.throws(() => inbox.dispatch(cmd(draft, 'approve')), /stale/)
+  assert.throws(() => inbox.dispatch(cmd(changed, 'approve')), /transition/)
+})

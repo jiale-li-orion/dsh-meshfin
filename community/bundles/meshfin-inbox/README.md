@@ -28,7 +28,7 @@ Prefix an opening Issue title or a new Issue comment with `/ticket `. The first 
 
 ### Review sources
 
-Refresh the list for platform badges and expand **Source** to inspect the chat or repository, sender and message ID. Owners review incoming instructions before dispatch. New instructions during execution preserve the earlier report for reference only. During review they return the task to work so a new draft is required. Removing a route leaves existing tasks intact.
+Refresh the list for platform badges. GitHub tasks also show the repository name. Owners review incoming instructions before dispatch. New instructions during execution preserve the earlier report for reference only. During review they return the task to work so a new draft is required. Removing a route leaves existing tasks intact.
 
 ## Assign a worker
 
@@ -41,6 +41,14 @@ Install Git, flock, a compatible Node and DSH on each execution host and supply 
 Each ticket starts a detached worktree from the repository HEAD at `workRoot/<ticket>/checkout`, with a sibling `state` directory as its DSH home. Place the root outside the repository. Revisions reuse the same checkout and session. Moving to another host or repository is refused. Override the default 900000 millisecond deadline with `timeoutMs`.
 
 Workers use `workspace-write`, deny calls requiring additional approval and receive no extra write grant to shared Git metadata. The selected model may receive task content and code. A worktree does not isolate the host or network. A draft requires a successful exit and a completed final event. Approval never merges, pushes or removes the checkout. Inspect the checkout after cancellation, timeout or restart, especially after an SSH disconnect. Interrupted work is never replayed automatically.
+
+## Task memory and independent review
+
+Open **Task memory** to pin constraints. Editing them returns a pending draft to work. On a later run, a new session can reuse the checkout, original goal, current constraints, decisions, instructions and previous report. Expand the history for earlier entries.
+
+Add `"reviewer": {"provider": "deepseek-official", "model": "deepseek-flash"}` to a target to enable a separate read-only review session. It incurs additional model usage and shares the run deadline. Fresh demo directories use fixed mock replies. Existing configurations stay unchanged.
+
+A worker reply starting with `NEEDS_DECISION:`, a revision request or an inconclusive review waits for an owner decision. Record the decision before dispatching again. A passing review also requires `git diff --check` against the starting commit for tracked changes. This check excludes untracked files and cannot establish functional correctness. The owner still accepts the draft.
 
 ## Review a task
 

@@ -1,6 +1,8 @@
 /** Owner commands and authenticated message intake share one ticket journal. */
 import { Engine } from './core/engine.js'
+import { ticketStage } from './core/stage.js'
 import { latestAssignment } from './core/model.js'
+import { taskMemory } from './memory.js'
 import { Store } from './store.js'
 
 export class InboxError extends Error {
@@ -19,11 +21,17 @@ function text(value, max) {
 function parse(value) {
   requireInput(value && typeof value === 'object' && !Array.isArray(value))
   const { action } = value
-  requireInput(['run', 'create', 'claim', 'append', 'draft', 'approve', 'stop'].includes(action))
+  requireInput(['memory', 'answer', 'run', 'create', 'claim', 'append', 'draft', 'approve', 'stop'].includes(action))
   const request = text(value.request, 128)
   requireInput(!/^(worker|intake):/.test(request))
   const cmd = { action, request }
-  if (action === 'run') cmd.target = text(value.target, 128)
+  if (action === 'run') {
+    cmd.target = text(value.target, 128)
+    if (value.fresh !== undefined) {
+      requireInput(typeof value.fresh === 'boolean')
+      cmd.fresh = value.fresh
+    }
+  }
   if (action === 'create') {
     cmd.project = text(value.project, 120)
     cmd.title = text(value.title, 200)
@@ -32,7 +40,7 @@ function parse(value) {
     requireInput(Number.isSafeInteger(value.revision) && value.revision > 0)
     cmd.revision = value.revision
   }
-  if (['create', 'append', 'draft'].includes(action)) cmd.text = text(value.text, 16000)
+  if (['memory', 'answer', 'create', 'append', 'draft'].includes(action)) cmd.text = text(value.text, 16000)
   requireInput(Object.keys(value).every(k => Object.hasOwn(cmd, k)))
   return cmd
 }
@@ -50,10 +58,34 @@ const policy = {
 function unavailable() { throw new Error('Automatic action unavailable in local inbox') }
 
 function stage(ticket) {
-  if (ticket.ended) return ticket.ended.outcome === 'completed' ? 'completed' : 'stopped'
-  const assignment = latestAssignment(ticket)
-  if (assignment.state === 'pending') return 'pending'
-  return assignment.report?.state === 'waiting' ? 'review' : 'running'
+  const current = ticketStage(ticket)
+  if (current.stage === 'ended') return ticket.ended.outcome === 'completed' ? 'completed' : 'stopped'
+  if (current.action === 'answer') return 'decision'
+  if (current.action === 'queued') return 'pending'
+  return current.stage === 'idle' && latestAssignment(ticket)?.report?.state === 'waiting' ? 'review' : 'running'
+}
+
+// Both the UI and the transactional write path use the same owner transitions.
+// Incoming messages have a separate, append-only permission while a run is active.
+const ownerActions = {
+  pending: ['claim', 'run', 'memory', 'append', 'stop'],
+  running: ['draft', 'run', 'memory', 'append', 'stop'],
+  review: ['approve', 'memory', 'append', 'stop'],
+  decision: ['answer', 'stop'],
+  stopped: [], completed: [],
+}
+
+function actionsFor(status, worker) {
+  return worker?.status === 'active' ? ['stop'] : ownerActions[status]
+}
+
+function journalEntry({ seq, body, at }) {
+  const { action, text, target, changes, head, origin, review, question } = JSON.parse(body)
+  const entry = { seq, action, at }
+  for (const [key, value] of Object.entries({ text, target, changes, head, origin, review, question })) {
+    if (value !== undefined) entry[key] = value
+  }
+  return entry
 }
 
 export class Inbox {
@@ -94,14 +126,15 @@ export class Inbox {
     return this.#store.atomic(() => {
       const ticket = this.#store.tickets.get(text(id, 64))
       if (!ticket) throw new InboxError(404, 'missing')
-      const history = this.#store.db.prepare('SELECT seq, body, at FROM actions WHERE ticket=? ORDER BY seq').all(id)
-        .map(({ seq, body, at }) => {
-          const { action, text, target, changes, head, origin } = JSON.parse(body)
-          return { seq, action, text, at, ...(origin ? { origin } : {}), ...(target ? { target } : {}), ...(changes ? { changes } : {}), ...(head ? { head } : {}) }
-        })
-      const last = this.#last(id)
+      const history = this.#store.db.prepare('SELECT seq, body, at FROM actions WHERE ticket=? ORDER BY seq')
+        .all(ticket.id).map(journalEntry)
+      const last = this.#last(ticket.id)
       if (last) delete last.binding
-      return { ...this.#summary(ticket, history.at(-1).seq), history, ...(last ? { worker: last } : {}) }
+      const summary = this.#summary(ticket, history.at(-1).seq)
+      return {
+        ...summary, history, memory: taskMemory(history), actions: actionsFor(summary.stage, last),
+        ...(last ? { worker: last } : {}),
+      }
     })
   }
 
@@ -162,6 +195,7 @@ export class Inbox {
         if (!route) throw new InboxError(403, 'denied')
         const previous = this.#last(id)
         if (previous && previous.binding !== route.binding) throw new InboxError(409, 'binding')
+        if (cmd.fresh && previous) previous.session = null
         store.db.prepare(`INSERT INTO runs(seq,ticket,route,binding,status,session,base,worktree)
           VALUES(?,?,?,?,'active',?,?,?)`).run(seq, id, route.id, route.binding,
           previous?.session ?? null, previous?.base ?? null, previous?.worktree ?? null)
@@ -178,6 +212,10 @@ export class Inbox {
     return result
   }
 
+  #revision(id) {
+    return this.#store.db.prepare('SELECT max(seq) AS revision FROM actions WHERE ticket=?').get(id).revision
+  }
+
   #last(id) {
     return this.#store.db.prepare('SELECT * FROM runs WHERE ticket=? ORDER BY seq DESC LIMIT 1').get(id)
   }
@@ -187,7 +225,7 @@ export class Inbox {
       WHERE seq=? AND status='active'`).run(session ?? null, worktree ?? null, base ?? null, seq)
   }
 
-  finishWorker(seq, { result, failure, changes, head }) {
+  finishWorker(seq, { result, failure, changes, head, review, question }) {
     const db = this.#store.db
     return this.#store.atomic(() => {
       const run = db.prepare("SELECT * FROM runs WHERE seq=? AND status='active'").get(seq)
@@ -196,14 +234,19 @@ export class Inbox {
       const id = run.ticket
       const cmd = { ticket: id, request: 'worker:' + seq, revision: seq,
         action: failure ? 'failed' : 'draft', text: failure || text(result, 16000) }
+      if (!failure && review) cmd.review = review
       if (!failure && changes) cmd.changes = changes
       if (!failure && head) cmd.head = head
       db.prepare('UPDATE runs SET status=?,finished=? WHERE seq=?').run(failure ? 'failed' : 'completed', at, seq)
-      if (!failure && this.detail(id).revision !== seq) {
+      if (!failure && this.#revision(id) !== seq) {
         cmd.action = 'superseded'
         this.#engine.report(id, { state: 'progress', summary: 'New instructions received during execution' })
       } else if (failure) this.#engine.report(id, { state: 'failed', summary: failure })
-      else this.#change(cmd, at)
+      else if (question || (review && review.verdict !== 'pass')) {
+        cmd.action = 'question'
+        cmd.question = question || review.evidence
+        this.#engine.report(id, { state: 'blocked', summary: cmd.text, question: cmd.question })
+      } else this.#change(cmd, at)
       db.prepare('INSERT INTO actions(request,ticket,body,at) VALUES(?,?,?,?)').run(cmd.request, id, JSON.stringify(cmd), at)
       return true
     })
@@ -236,27 +279,37 @@ export class Inbox {
   }
 
   #change(cmd, at) {
-    const current = this.detail(cmd.ticket)
-    if (current.revision !== cmd.revision) throw new InboxError(409, 'stale')
-    const { id, stage } = current
+    const id = cmd.ticket
     const ticket = this.#store.tickets.get(id)
+    if (!ticket) throw new InboxError(404, 'missing')
+    if (this.#revision(id) !== cmd.revision) throw new InboxError(409, 'stale')
+    const status = stage(ticket)
+    const last = this.#last(id)
+    if (status === 'stopped' || status === 'completed') throw new InboxError(409, 'closed')
+    if (!(cmd.origin && cmd.action === 'append') && !actionsFor(status, last).includes(cmd.action)) {
+      throw new InboxError(409, last?.status === 'active' ? 'busy' : 'transition')
+    }
     const assignment = latestAssignment(ticket)
     const engine = this.#engine
-    if (stage === 'stopped' || stage === 'completed') throw new InboxError(409, 'closed')
-    if (current.worker?.status === 'active' && cmd.action !== 'stop' && !cmd.origin) throw new InboxError(409, 'busy')
-    if (cmd.action === 'run' && (stage === 'pending' || stage === 'running')) {
-      if (stage === 'pending') engine.assignmentStarted(id, assignment.id)
+    if (cmd.action === 'run') {
+      if (status === 'pending') engine.assignmentStarted(id, assignment.id)
       engine.report(id, { state: 'progress', summary: 'Worker requested' })
     } else if (cmd.action === 'stop') engine.stopTicket(id, 'Stopped by owner')
-    else if (cmd.action === 'claim' && stage === 'pending') engine.assignmentStarted(id, assignment.id)
-    else if (cmd.action === 'append') {
+    else if (cmd.action === 'claim') engine.assignmentStarted(id, assignment.id)
+    else if (cmd.action === 'answer') {
+      engine.note(id, cmd.text)
+      engine.report(id, { state: 'progress', summary: 'Owner decision recorded', question: null })
+    } else if (cmd.action === 'memory') {
+      engine.note(id, cmd.text)
+      if (status === 'review') engine.report(id, { state: 'progress', summary: 'Constraints changed' })
+    } else if (cmd.action === 'append') {
       this.#message(cmd, ticket.origin.triggerId, at)
-      if (stage === 'review') engine.report(id, { state: 'progress', summary: 'Revision requested' })
-    } else if (cmd.action === 'draft' && stage === 'running') {
+      if (status === 'review') engine.report(id, { state: 'progress', summary: 'Revision requested' })
+    } else if (cmd.action === 'draft') {
       engine.inputsDelivered(id, assignment.id, ticket.undelivered)
       engine.inputsRead(id, ticket.undelivered)
       engine.report(id, { state: 'waiting', summary: cmd.text })
-    } else if (cmd.action === 'approve' && stage === 'review') {
+    } else if (cmd.action === 'approve') {
       engine.report(id, { state: 'ready', summary: assignment.report.summary })
     } else throw new InboxError(409, 'transition')
     return id

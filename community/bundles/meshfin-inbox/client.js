@@ -6,45 +6,57 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useRef } = React
     const labels = {
       zh: {
+        report: '结果草稿', history: '任务历史', more: '展开全文', manage: '任务操作',
+        memory: '固定约束', brief: '任务记忆', decision: '待决策', answer: '记录决策', question: '需要你的决策',
+        revise: '需要修改', pass: '复核通过', verify: '独立复核', reviewFailed: '复核未完成，请核对证据后决定下一步。',
+        checkoutChanged: '复核期间工作树发生变化，请重新检查。', noReview: '未启用独立复核',
+        reviewer: '复核模型', readOnly: '独立只读会话 · 另计模型用量', fresh: '新开会话，保留工作树和任务记忆',
+        constraints: '记录每轮都要遵守的约束', updateMemory: '保存后将替换当前固定约束，旧版本保留在历史中。',
         disabledIm: '已配置消息来源，但 IM 服务未加载。请先启用 IM 插件。',
         superseded: '已收到新要求 · 本次结果仅供参考', lark: '飞书', qq: 'QQ', github: 'GitHub',
-        origin: '消息来源', author: '发送人', message: '消息 ID', external: '外部请求 · 派单前请核对来源和要求。',
+        external: '派单前请核对外部请求。',
         run: '派给 Worker', start: '确认执行', target: '执行主机和模型', active: 'Worker 正在执行',
-        working: '在独立工作树中运行，结果由你验收。', caution: '任务说明会发送给所选模型，允许修改工作树。请先核对项目。',
+        caution: '任务说明会发送给所选模型，允许修改工作树。请先核对项目。',
         failed: '执行未完成', binding: '此任务已绑定其他工作树，请选择原主机和仓库。', busy: '已有 Worker 正在执行。',
         interrupted: '执行被中断，请核对工作树再重试。', preparation: '无法准备独立工作树，请检查仓库与目录权限。',
         incomplete: '未收到有效的完成结果，请检查模型、凭据及会话。', timeout: '执行超时，请检查工作树。',
         transport: '无法连接执行环境或连接已中断。', protocol: 'Worker 返回了无效响应。',
         oversize: '结果超长，请要求 Worker 精简报告。', execution: '执行失败，请检查运行环境。', input: '任务输入失败。',
-        checkout: '工作树', session: '执行会话', changes: '文件变化', base: '起始提交', head: '当前提交',
+        changes: '文件变化',
         localHost: '本机', resume: '继续执行', retryRun: '重试执行',
         inbox: '任务收件箱', add: '新建任务', project: '项目', title: '任务标题', create: '创建任务', append: '补充要求',
         claim: '领取任务', draft: '提交结果草稿', approve: '验收完成', stop: '停止任务', stopConfirm: '确认停止',
         pending: '待领取', running: '处理中', review: '待验收', completed: '已完成', stopped: '已停止',
         all: '全部', refresh: '刷新', back: '返回列表', empty: '暂无任务', details: '目标与验收条件',
-        result: '记录结果和验证证据', note: '补充要求会将待验收的任务退回处理。', local: '本地手动处理 · 不自动执行或发送',
+        result: '记录结果和验证证据', note: '补充要求会将待验收的任务退回处理。',
         unavailable: '操作失败，请刷新后重试。', stale: '任务已更新，请返回列表刷新后核对。', invalid: '请填写所有必填内容。',
         denied: '需要工作台所有者权限。', waiting: '正在读取…', retry: '重试', search: '搜索项目或标题', cancel: '取消',
       },
       en: {
+        report: 'Draft result', history: 'Task history', more: 'Show full text', manage: 'Task controls',
+        memory: 'Pin constraints', brief: 'Task memory', decision: 'Decision needed', answer: 'Record decision', question: 'Decision requested',
+        revise: 'Changes requested', pass: 'Review passed', verify: 'Independent review', reviewFailed: 'Review unavailable. Check evidence before proceeding.',
+        checkoutChanged: 'Checkout changed during review. Check the changes again.', noReview: 'Independent review off',
+        reviewer: 'Reviewer', readOnly: 'Separate read-only session · Additional model usage', fresh: 'New session with the same checkout and task memory',
+        constraints: 'Constraints for every run', updateMemory: 'Saving replaces the current constraints. Prior versions stay in the history.',
         disabledIm: 'IM sources are configured but the IM service is not loaded. Enable the IM bundle.',
         superseded: 'New instructions arrived · Previous result', lark: 'Feishu', qq: 'QQ', github: 'GitHub',
-        origin: 'Source', author: 'Sender', message: 'Message ID', external: 'External request · Review the sender and instructions before dispatch.',
+        external: 'Review this external request before dispatch.',
         run: 'Assign worker', start: 'Start run', target: 'Execution host and model', active: 'Worker running',
-        working: 'Runs in a separate worktree with human review.', caution: 'Instructions go to the selected model. Check the project before allowing worktree edits.',
+        caution: 'Instructions go to the selected model. Check the project before allowing worktree edits.',
         failed: 'Run incomplete', binding: 'Select the original repository and host to reuse this worktree.', busy: 'A worker is already running.',
         interrupted: 'Interrupted. Inspect the worktree before retrying.', preparation: 'Check the repository and worktree permissions.',
         incomplete: 'No confirmed result. Check the model, credentials and session.', timeout: 'Timed out. Inspect the worktree.',
         transport: 'Host unreachable or connection lost.', protocol: 'Unexpected worker response.',
         oversize: 'Report too long. Ask for a shorter result.', execution: 'Check the execution environment.', input: 'Task input failed.',
-        checkout: 'Worktree', session: 'Worker session', changes: 'File changes', base: 'Base commit', head: 'Current commit',
+        changes: 'File changes',
         localHost: 'Local', resume: 'Resume worker', retryRun: 'Retry run',
         inbox: 'Task inbox', add: 'New task', project: 'Project', title: 'Task title', create: 'Create task', append: 'Add instructions',
         claim: 'Claim task', draft: 'Submit draft', approve: 'Accept result', stop: 'Stop task', stopConfirm: 'Confirm stop',
         pending: 'Pending', running: 'In progress', review: 'In review', completed: 'Completed', stopped: 'Stopped',
         all: 'All', refresh: 'Refresh', back: 'Back to tasks', empty: 'No tasks', details: 'Goal and acceptance criteria',
         result: 'Record the result and verification evidence', note: 'Adding instructions returns this draft to work.',
-        local: 'Manual tasks · No automatic execution or delivery', unavailable: 'Request failed. Refresh and try again.',
+        unavailable: 'Request failed. Refresh and try again.',
         stale: 'Task changed. Refresh the list and review it again.', invalid: 'Complete all required fields.',
         denied: 'Workspace owner access required.', waiting: 'Loading…', retry: 'Retry', search: 'Search project or title', cancel: 'Cancel',
       },
@@ -72,6 +84,19 @@ window.__ModuleLoader__.load({
       .mf-inbox .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px}
       .mf-inbox .badge:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-label-tertiary)}
       .mf-inbox .running:before{background:var(--dsw-alias-chart-messages)}
+      .mf-inbox .decision:before{background:var(--dsw-static-amber-600)}
+      .mf-inbox .fold{border-top:1px solid var(--dsw-alias-border-l1);padding:10px 0;color:var(--dsw-alias-label-secondary)}
+      .mf-inbox .fold[open]{color:inherit}
+      .mf-inbox .focus{margin:12px 0 18px;font-size:14px}
+      .mf-inbox .focus p{margin:6px 0;white-space:pre-wrap;user-select:text}
+      .mf-inbox h3{font-size:18px;margin:2px 0 10px}
+      .mf-inbox .brief summary{font-weight:600}
+      .mf-inbox .brief p{white-space:pre-wrap;margin:6px 0;user-select:text}
+      .mf-inbox .verification{border-top:1px solid var(--dsw-alias-border-l2);padding-top:10px;margin-top:10px}
+      .mf-inbox .verification strong{display:inline-block;font-weight:600;margin-right:8px}
+      .mf-inbox .choice{display:flex;gap:8px;align-items:center;padding:10px 0}
+      .mf-inbox input[type=checkbox]{margin:0;width:16px;height:16px;flex:none}
+      .mf-inbox article.question{border-color:var(--dsw-static-amber-500)}
       .mf-inbox .review:before{background:var(--dsw-static-amber-500)}
       .mf-inbox .completed:before{background:var(--dsw-alias-chart-tools)}
       .mf-inbox article{padding:9px 14px;border-left:2px solid var(--dsw-alias-border-l2);margin:4px 0}
@@ -80,15 +105,60 @@ window.__ModuleLoader__.load({
       .mf-inbox [role=alert]{padding:10px;border-left:3px solid var(--dsw-static-amber-500)}
       .mf-inbox select{width:100%;margin:6px 0;display:block;background:var(--dsw-alias-bg-base)}
       .mf-inbox .source{display:inline-block;padding:1px 7px;margin-right:6px;border-radius:6px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
-      .mf-inbox details.origin{margin:6px 0;color:var(--dsw-alias-label-secondary);font-size:12px;user-select:text}
       .mf-inbox summary{cursor:pointer}
-      .mf-inbox .execution{margin:14px 0;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px}
+      .mf-inbox form.execution{margin:14px 0;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px}
       .mf-inbox .execution div{margin:5px 0;overflow-wrap:anywhere}
       .mf-inbox .execution small{display:inline-block;min-width:74px;margin-right:8px}
       .mf-inbox code,.mf-inbox pre{font:12px/1.6 var(--dsh-font-family-code-default,monospace);white-space:pre-wrap;user-select:text}
-      .mf-inbox .failed{border-color:var(--dsw-static-amber-500)}
       @media(pointer:coarse){.mf-inbox button{min-height:44px}}
     `
+
+    const time = at => new Date(at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+    const evidence = (item, t) => item.review?.verdict === 'unavailable'
+      ? (item.review.evidence === 'checkoutChanged' ? t.checkoutChanged : t.reviewFailed)
+      : item.question ?? item.review?.evidence
+
+    function Paragraph({ text, t }) {
+      if (!text) return null
+      if (text.length <= 320 && text.split('\n').length <= 6) return h('p', null, text)
+      const preview = Array.from(text).slice(0, 160).join('').split('\n').slice(0, 3).join('\n')
+      return h('details', null, h('summary', null, preview, '… ', t.more), h('p', null, text))
+    }
+
+    function CurrentTask({ ticket, t }) {
+      const { history, stage, memory } = ticket
+      const latest = history.at(-1)
+      const report = history.find(item => item.seq === memory.report)
+      const paragraph = text => h(Paragraph, { text, t })
+      const update = history.findLast(item => item.action === 'append')
+      const goal = memory.goal.startsWith(ticket.title + '\n') ? memory.goal.slice(ticket.title.length).trim() : memory.goal
+      const decision = stage === 'decision'
+      const showDraft = stage === 'review' || stage === 'completed'
+      return h('section', { className: 'focus' },
+        goal !== ticket.title && paragraph(goal),
+        update && (report?.action === 'superseded' || update.seq > (report?.seq ?? 0)) && h('div', null, h('small', null, t.append), paragraph(update.text)),
+        ticket.worker?.status === 'active' && h('b', { role: 'status' }, t.active),
+        latest.action === 'failed' && h('p', { role: 'alert' }, t[latest.text] || t.failed),
+        latest.action === 'superseded' && h('small', null, t.superseded),
+        decision && h('div', { role: 'alert' }, h('b', null, report.review?.verdict === 'revise' ? t.revise : t.question),
+          paragraph(evidence(report, t))),
+        showDraft && report && h(React.Fragment, null,
+          h('small', null, t.report), paragraph(report.text),
+          report.review?.verdict === 'pass' && h('div', { className: 'verification' },
+            h('strong', null, t.pass), paragraph(evidence(report, t)))))
+    }
+
+    function History({ history, t }) {
+      const [open, setOpen] = useState(false)
+      return h('details', { className: 'fold history', onToggle: event => setOpen(event.currentTarget.open) },
+        h('summary', null, t.history),
+        open && history.map(item => h('article', { key: item.seq, className: item.action },
+          h('small', null, t[item.action], ' · ', time(item.at)),
+          item.origin && h('span', { className: 'source' }, t[item.origin.source]),
+          item.text && h('p', null, item.action === 'failed' ? t[item.text] || t.failed : item.question && !item.review ? item.question : item.text),
+          item.review && h('p', null, item.review.verdict === 'unavailable' ? t.verify : t[item.review.verdict], ' · ', evidence(item, t)),
+          item.changes && h('details', null, h('summary', null, t.changes), h('pre', null, item.changes)))))
+    }
 
     function InboxPage({ copy: t }) {
       const [imMissing, setImMissing] = useState(false)
@@ -176,7 +246,8 @@ window.__ModuleLoader__.load({
       }
       const source = id => id && h('span', { className: 'source' }, t[id])
       const badge = stage => h('span', { className: 'badge ' + stage }, t[stage])
-      const time = at => new Date(at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+      const can = action => ticket?.actions.includes(action)
+      const dispatchable = can('run') && choices.length > 0
       const line = (...items) => h('div', { className: 'line' }, ...items)
       const view = action => { setMode(action); setError('') }
       const search = query.trim().toLowerCase()
@@ -186,12 +257,17 @@ window.__ModuleLoader__.load({
         h(name === 'text' ? 'textarea' : 'input', { name, maxLength, required: true, disabled: busy }))
       const workerForm = h('form', { className: 'execution', onSubmit(event) {
         event.preventDefault()
-        send('run', { target: new FormData(event.currentTarget).get('target') })
+        const data = new FormData(event.currentTarget)
+        send('run', { target: data.get('target'), ...(data.has('fresh') ? { fresh: true } : {}) })
       } }, h('label', null, t.target,
         h('select', { name: 'target', required: true, disabled: busy, value: selected?.id ?? '', onChange: event => setChosen(event.target.value) },
           choices.map(route => h('option', { key: route.id, value: route.id },
-            [route.host === 'local' ? t.localHost : route.host, route.provider + '/' + route.model, route.id].join(' · '))))),
+            [route.host === 'local' ? t.localHost : route.host, route.model, route.repository.split('/').at(-1)].join(' · '))))),
         h('div', null, h('code', null, selected?.repository)),
+        selected?.reviewer
+          ? h('div', null, h('b', null, t.reviewer + ' · ' + selected.reviewer), h('br'), h('small', null, t.readOnly))
+          : h('div', null, t.noReview),
+        ticket?.worker?.session && h('label', { className: 'choice' }, h('input', { type: 'checkbox', name: 'fresh' }), t.fresh),
         h('small', null, t.caution),
         line(h('button', { type: 'submit', className: 'primary', disabled: busy }, t.start), button(t.cancel, () => view('detail'))))
       const form = h('form', { key: mode, onSubmit(event) {
@@ -200,19 +276,23 @@ window.__ModuleLoader__.load({
       } },
       mode === 'create' && field('project', t.project, 120),
       mode === 'create' && field('title', t.title, 200),
-      field('text', mode === 'draft' ? t.result : mode === 'append' ? t.append : t.details, 16000),
+      mode === 'memory'
+        ? h('label', null, t.constraints, h('textarea', { name: 'text', maxLength: 16000, required: true, disabled: busy,
+          defaultValue: ticket.memory.pinned }))
+        : field('text', mode === 'draft' ? t.result : mode === 'append' ? t.append : mode === 'answer' ? t.answer : t.details, 16000),
+      mode === 'memory' && h('small', null, t.updateMemory),
       mode === 'append' && ticket?.stage === 'review' && h('small', null, t.note),
       line(h('button', { type: 'submit', disabled: busy, className: 'primary' }, t[mode]),
         button(t.cancel, () => view(ticket ? 'detail' : 'list'))))
 
       return h('div', { className: 'mf-inbox' },
-        h('small', null, targets.length ? t.working : t.local),
         imMissing && h('p', { role: 'alert' }, t.disabledIm),
         error && h('p', { role: 'alert' }, error),
         mode === 'list' ? h(React.Fragment, null,
           line(h('strong', null, t.inbox), button(t.refresh, list), button(t.add, () => view('create'), true)),
           h('input', { type: 'search', value: query, placeholder: t.search, 'aria-label': t.search, onChange: e => setQuery(e.target.value) }),
-          h('div', { className: 'line filters' }, ['all','pending','running','review','completed','stopped'].map(stage =>
+          h('div', { className: 'line filters' }, ['all','pending','running','decision','review','completed','stopped']
+            .filter(stage => stage === 'all' || stage === filter || filtered.some(row => row.stage === stage)).map(stage =>
             h('button', { key: stage, type: 'button', 'aria-pressed': filter === stage, onClick: () => setFilter(stage) },
               t[stage], ' ', stage === 'all' ? filtered.length : filtered.filter(row => row.stage === stage).length))),
           busy ? h('p', { role: 'status' }, t.waiting) : shown.length ? shown.map(row =>
@@ -221,31 +301,34 @@ window.__ModuleLoader__.load({
             : !error && h('p', null, t.empty))
           : ticket ? h(React.Fragment, null,
             line(button(t.back, list), badge(ticket.stage)),
-            ticket.source && h('p', null, source(ticket.source), t.external),
+            ticket.source && h('p', null, source(ticket.source),
+              ticket.source === 'github' && ticket.history[0].origin.location.split('#')[0] + ' · ', t.external),
             h('small', null, ticket.project), h('h3', null, ticket.title),
-            ticket.worker && h('div', { className: 'execution' },
-              h('b', { role: 'status' }, executing ? t.active : ticket.worker.route),
-              [['checkout', ticket.worker.worktree], ['session', ticket.worker.session], ['base', ticket.worker.base]]
-                .map(([name, value]) => value && h('div', { key: name }, h('small', null, t[name]), h('code', null, value)))),
-            ticket.history.map(item => h('article', { key: item.seq, className: item.action },
-              h('small', null, t[item.action], ' · ', time(item.at)), item.target && h('p', null, item.target),
-              item.origin && h('details', { className: 'origin' },
-                h('summary', null, t.origin, ' · ', t[item.origin.source], ' · ', item.origin.location),
-                h('div', null, t.author, ' · ', item.origin.sender),
-                h('div', null, t.message, ' · ', item.origin.nativeId)),
-              item.text && h('p', null, item.action === 'failed' ? t[item.text] || t.unavailable : item.text),
-              item.head && h('div', null, h('small', null, t.head + ' '), h('code', null, item.head)),
-              item.changes && h('details', null, h('summary', null, t.changes), h('pre', null, item.changes)))),
+            h(CurrentTask, { ticket, t }),
             mode === 'detail' ? line(
               executing && button(t.refresh, () => request({ action: 'detail', ticket: ticket.id })),
-              !executing && ['pending','running'].includes(ticket.stage) && choices.length > 0 &&
-                button(ticket.worker?.status === 'failed' ? t.retryRun : ticket.worker ? t.resume : t.run, () => { setChosen(ticket.worker?.route ?? ''); view('run') }, true),
-              !executing && ticket.stage === 'pending' && button(t.claim, () => send('claim'), true),
-              !executing && ticket.stage === 'running' && button(t.draft, () => view('draft'), true),
-              ticket.stage === 'review' && button(t.approve, () => send('approve'), true),
-              !executing && !['completed','stopped'].includes(ticket.stage) && button(t.append, () => view('append')),
-              !['completed','stopped'].includes(ticket.stage) && button(t.stop, () => view('stop')))
-              : mode === 'run' ? workerForm : mode === 'stop' ? line(button(t.stopConfirm, () => send('stop')), button(t.cancel, () => view('detail'))) : form)
+              dispatchable && button(ticket.worker?.status === 'failed' ? t.retryRun : ticket.worker ? t.resume : t.run,
+                () => { setChosen(ticket.worker?.route ?? ''); view('run') }, true),
+              can('claim') && button(t.claim, () => send('claim'), !dispatchable),
+              can('draft') && button(t.draft, () => view('draft'), !dispatchable),
+              can('answer') && button(t.answer, () => view('answer'), true),
+              can('approve') && button(t.approve, () => send('approve'), true),
+              can('append') && button(t.append, () => view('append')))
+              : mode === 'run' ? workerForm : mode === 'stop'
+                ? line(button(t.stopConfirm, () => send('stop')), button(t.cancel, () => view('detail'))) : form,
+            h('details', { className: 'fold brief' },
+              h('summary', null, t.brief),
+              h('small', null, t.details), h('p', null, ticket.memory.goal),
+              ticket.memory.pinned && h('div', null, h('small', null, t.constraints), h('p', null, ticket.memory.pinned)),
+              ticket.memory.decisions.map(item => h('div', { key: item.seq },
+                h('small', null, ['reviewFailed', 'checkoutChanged'].includes(item.question) ? t[item.question] : item.question),
+                h('p', null, item.answer))),
+              mode === 'detail' && can('memory') && button(t.memory, () => view('memory'))),
+            ticket.history.at(-1).changes && h('details', { className: 'fold' },
+              h('summary', null, t.changes), h('pre', null, ticket.history.at(-1).changes)),
+            h(History, { history: ticket.history, t }),
+            mode === 'detail' && can('stop') && h('details', { className: 'fold' },
+              h('summary', null, t.manage), button(t.stop, () => view('stop'))))
           : form)
     }
 
@@ -257,6 +340,9 @@ window.__ModuleLoader__.load({
         document.head.append(style)
         return () => style.remove()
       }, 'Meshfin inbox styles')
+      // Only replace the local build fallback. Explicit profile and viewer names take precedence.
+      ctx.slots.inject('sidebar.brand.name', () => ctx.slots.register(
+        { name: 'sidebar.brand.name', priority: 10 }, () => h('strong', null, 'Meshfin')))
       ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section', id: 'meshfin-inbox', order: 29, label: () => copy().inbox,
         inject: () => ({ copy: copy() }),

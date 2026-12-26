@@ -158,6 +158,10 @@ test('a timed-out process releases its checkout and records no draft', async t =
 test('routes cannot supply a shell command and duplicate ids fail during startup', t => {
   const { dir, box, target } = fixture(t)
   const path = join(dir, 'workers.json')
+  for (const reviewer of [null, {}, { provider: 'mock', model: 'mock', patch: './local' }, { ...target }]) {
+    writeFileSync(path, JSON.stringify([{ ...target, reviewer }]))
+    assert.throws(() => new Workers(box, dir), /Invalid reviewer/)
+  }
   for (const settings of [
     [target, target], [{ ...target, ssh: '-F' }], [{ ...target, ssh: 'train2', node: 'node; false', cli: '/cli.js' }],
     [{ ...target, ssh: 'train2' }], [{ ...target, repository: '../source' }], [{ ...target, timeoutMs: 0 }],
@@ -180,4 +184,85 @@ test('an existing manual inbox upgrades without rewriting its ticket journal', a
   db.close()
   const upgraded = new Inbox(root)
   try { assert.deepEqual(upgraded.detail(ticket.id), ticket) } finally { upgraded.close() }
+})
+
+test('review uses a separate headless session and keeps the human approval step', async t => {
+  const { box, workers, dir } = fixture(t)
+  const patch = join(dir, 'verifier.yml')
+  const mock = fileURLToPath(new URL('../../../../packages/experimental/llm-mock/lib/index.js', import.meta.url))
+  const review = reply => writeFileSync(patch, JSON.stringify([{ insert: [{
+    id: 'verify', name: mock, config: { reply },
+  }] }]))
+  const owner = {
+    resolve: (...args) => ({ ...workers.resolve(...args), reviewer: { provider: 'mock', model: 'mock', patch } }),
+    start: job => workers.start(job),
+  }
+  let task = box.dispatch(create)
+  review(JSON.stringify({ verdict: 'revise', evidence: 'Missing acceptance evidence' }))
+  box.dispatch(launch(task), owner)
+  const blocked = await settle(box, task.id)
+  assert.equal(blocked.stage, 'decision', JSON.stringify(blocked))
+  assert.equal(blocked.history.at(-1).review.verdict, 'revise')
+  assert.throws(() => box.dispatch(command(blocked, 'approve')), /transition/)
+  const answer = box.dispatch(command(blocked, 'answer', { text: 'Review the unchanged file' }))
+  assert.equal(answer.stage, 'running')
+  assert.deepEqual(blocked.actions, ['answer', 'stop'])
+  assert.equal(answer.memory.decisions[0].answer, 'Review the unchanged file')
+  review(JSON.stringify({ verdict: 'pass', evidence: 'a.txt is unchanged' }))
+  const file = join(blocked.worker.worktree, 'a.txt')
+  writeFileSync(file, 'trailing spaces  \n')
+  box.dispatch(launch(answer), owner)
+  const dirty = await settle(box, task.id)
+  assert.equal(dirty.stage, 'decision')
+  assert.equal(dirty.history.at(-1).review.diffCheck, 'revise')
+  assert.match(dirty.history.at(-1).question, /a.txt/)
+  writeFileSync(file, 'original')
+  const retry = box.dispatch(command(dirty, 'answer', { text: 'Check the restored file' }))
+  box.dispatch({ ...launch(retry), fresh: true }, owner)
+  const done = await settle(box, task.id)
+  assert.equal(done.stage, 'review')
+  const item = done.history.at(-1)
+  assert.equal(item.text, 'MESHFIN_WORKER_OK')
+  assert.equal(item.review.verdict, 'pass')
+  assert.notEqual(item.review.session, done.worker.session)
+  assert.notEqual(done.worker.session, blocked.worker.session)
+  assert.equal(done.worker.worktree, blocked.worker.worktree)
+  assert.equal(box.dispatch(command(done, 'approve')).stage, 'completed')
+})
+
+test('a malformed reviewer response is not a pass', async t => {
+  const { box, workers, target } = fixture(t)
+  const task = box.dispatch(create)
+  box.dispatch(launch(task), {
+    resolve: (...args) => ({ ...workers.resolve(...args), reviewer: { provider: 'mock', model: 'mock', patch: target.patch } }),
+    start: job => workers.start(job),
+  })
+  const result = await settle(box, task.id)
+  assert.equal(result.stage, 'decision')
+  assert.equal(result.history.at(-1).review.verdict, 'unavailable')
+  assert.equal(result.history.at(-1).text, 'MESHFIN_WORKER_OK')
+})
+
+test('an explicit decision request is held for the owner and survives a reload', async t => {
+  const { box, workers, target, dir } = fixture(t)
+  const config = JSON.parse((await import('node:fs')).readFileSync(target.patch, 'utf8'))
+  config[0].insert[0].config.reply = 'NEEDS_DECISION: Which branch?'
+  writeFileSync(target.patch, JSON.stringify(config))
+  const pinned = box.dispatch(command(box.dispatch(create), 'memory', { text: 'No merges' }))
+  box.dispatch(launch(pinned), workers)
+  const waiting = await settle(box, pinned.id)
+  assert.equal(waiting.stage, 'decision')
+  assert.throws(() => box.dispatch(launch(waiting), workers), /transition/)
+  const reloaded = new Inbox(dir)
+  try {
+    const updated = reloaded.dispatch(command(reloaded.detail(pinned.id), 'answer', { text: 'main' }))
+    assert.equal(updated.memory.pinned, 'No merges')
+    assert.equal(updated.memory.decisions[0].question, 'Which branch?')
+    const { workerPrompt } = await import('../memory.js')
+    for (const resume of [false, true]) {
+      const prompt = workerPrompt(updated, resume)
+      assert.ok(prompt.includes('No merges') && prompt.includes('Which branch?') && prompt.includes('main'))
+      assert.ok(prompt.includes(create.text))
+    }
+  } finally { reloaded.close() }
 })

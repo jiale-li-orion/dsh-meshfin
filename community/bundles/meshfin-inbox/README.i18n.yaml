@@ -18,11 +18,14 @@
   en: 1e0466ad34850ecd
   zh: cf6545f8d4f6b7df
 /meshfin-task-inbox/external-requests/review-sources:
-  en: 94fa217e3275a646
-  zh: 59c20b019abe4a95
+  en: b2a1e70151ead5f2
+  zh: ee1203268584aa60
 /meshfin-task-inbox/assign-a-worker:
   en: 41ba99fd41825c90
   zh: e72a24358c1a4a5f
+/meshfin-task-inbox/task-memory-and-independent-review:
+  en: 05297098c8fb8b13
+  zh: c88a83c9a24fe586
 /meshfin-task-inbox/review-a-task:
   en: 0e636ec07c9c6200
   zh: c23000293876a564
