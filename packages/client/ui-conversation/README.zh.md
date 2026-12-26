@@ -13,6 +13,8 @@ kind: "package-reference"
 
 `ui-conversation` 拥有与 target 无关的 Conversation 组装和共享浏览器 shell。它消费 Session Controller 的 `SessionEventLikeEntry` feed，通过 `ctx.uiConversation` 暴露不依赖 React 的注册表与逐 Session binding，并通过 `ctx.uiSession` 提供 `useConversation`、`useInput` 和 `inputActions` 标准 props。它还拥有按会话的持久化图片 URL 缓存：`ctx.uiConversation.imageUrl(sessionId, attachment)` 为每个附件解析一个经 Gateway 授权的浏览器 URL，并随 Session binding 释放而撤销，因此所有 Conversation target 共享一次 `session.attachment` 读取。Chat 等具体 target 位于独立包，由各自包注册 Definition、快照 builder、View 和 renderer。
 
+点击输入框下方的百分比，可查看尚未扣除回复预留的剩余空间。面板将下一次输入的估算值与上一次模型上报值比较，各类别占比单独估算。会话空闲、输入框为空且有命令权限时，点击「填入 /compact」会生成待确认的草稿。发送后才会调用已配置的命令。
+
 ## 目录
 
 - [Conversation 组装](#conversation-assembly)

@@ -2393,3 +2393,27 @@ it('places context usage below the composer and hides it until the activity clos
   expect(view.getByRole('dialog', { name: '上下文已用' })).toBeTruthy()
   expect(view.getByRole('button', { name: '发送消息' })).toBeTruthy()
 })
+
+describe('compaction from the context panel', () => {
+  const contextPressure = { pressureTokens: 32_000, contextWindow: 128_000 }
+  it('stages the command for review without submitting it', async () => {
+    const b = bench({ contextPressure })
+    fireEvent.click(b.view.getByRole('button', { name: '上下文已用 25%' }))
+    fireEvent.click(b.view.getByRole('button', { name: '填入 /compact' }))
+    await vi.waitFor(() => { expect(b.shell.snapshot.draft).toBe('/compact') })
+    expect(b.sink).not.toHaveBeenCalled()
+    expect(b.view.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([
+    { draft: 'keep this' }, { draft: '  ' }, { running: true },
+    { deniedEndpoints: ['commands/execute'] }, { deniedEndpoints: ['session/prompt'] },
+    { attachments: [{ kind: 'image' as const, id: 'image' as DraftAttachmentId, file: new File([], 'x.png'), previewUrl: 'blob:test' }] },
+  ])('keeps the budget readable without offering to overwrite or interrupt case %#', (options) => {
+    const b = bench({ contextPressure, ...options })
+    fireEvent.click(b.view.getByRole('button', { name: '上下文已用 25%' }))
+    expect(b.view.getByRole('dialog')).toBeTruthy()
+    expect(b.view.queryByRole('button', { name: '填入 /compact' })).toBeNull()
+    expect(b.sink).not.toHaveBeenCalled()
+  })
+})

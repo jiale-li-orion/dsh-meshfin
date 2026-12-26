@@ -53,6 +53,9 @@ describe.skipIf(webSnapshotMode() === 'record').each([
         await trigger.click()
         const panel = page.getByRole('dialog', { name: 'of context used', exact: true })
         await panel.waitFor()
+        const usage = panel.getByText('Usage details', { exact: true })
+        await usage.click()
+        expect(await panel.getByText('Last request', { exact: true }).isVisible()).toBe(true)
         for (const width of [390, 800, 1280]) {
           await page.setViewportSize({ width, height: 900 })
           await page.locator('[data-sidebar-collapsed="true"]').waitFor({
@@ -71,6 +74,7 @@ describe.skipIf(webSnapshotMode() === 'record').each([
               && rect.y >= 12 && rect.y + rect.height <= 888
           }).toBe(true)
         }
+        await usage.click()
         await panel.getByText('System prompt', { exact: true }).click()
         expect(await panel.isVisible()).toBe(true)
         await page.keyboard.press('Escape')
@@ -104,6 +108,14 @@ describe.skipIf(webSnapshotMode() === 'record').each([
           await page.keyboard.press('Escape')
           await dialog.waitFor({ state: 'hidden' })
         }
+        await trigger.click()
+        await panel.getByRole('button', { name: 'Insert /compact' }).click()
+        await expect.poll(() => input.textContent()).toBe('/compact')
+        expect(await panel.isVisible()).toBe(false)
+        await trigger.click()
+        expect(await panel.getByRole('button', { name: 'Insert /compact' }).count()).toBe(0)
+        await page.keyboard.press('Escape')
+        await expect.poll(() => input.textContent()).toBe('/compact')
         expect(tripwire.pageErrors).toEqual([])
         expect(tripwire.warnings).toEqual([])
       } finally {

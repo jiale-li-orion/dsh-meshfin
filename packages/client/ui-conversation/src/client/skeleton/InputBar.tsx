@@ -56,6 +56,7 @@ export const InputBar = memo(function InputBar({
   // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
   // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
   const promptDenied = useAccess('session/prompt') === false
+  const commandsDenied = useAccess('commands/execute') === false
   const cancelDenied = useAccess('session/cancel') === false
   const uploadDenied = useAccess('fileUploads/upload') === false
   const resumeQueueDenied = useAccess('session/resumeQueue') === false
@@ -335,6 +336,16 @@ export const InputBar = memo(function InputBar({
     if (document.activeElement !== editor.getRootElement()) focusDraftEditor(editor, revealSelection)
   }
 
+  // A staged command must not replace a draft, a reference, or pending attachments.
+  const canPrepareCompact = editable && !running && !submissionPending && !promptDenied && !commandsDenied
+    && toggleCommandMenu !== undefined && input.phase === 'plain' && draft === '' && input.attachmentIds.length === 0
+    && input.occurrences.length === 0 && subagent === null
+  const prepareCompact = (): void => {
+    if (!canPrepareCompact) return
+    inputActions.setDraft('/compact')
+    if (editor !== null) focusDraftEditor(editor, revealSelection)
+  }
+
   const onToggleCommandMenu = (): void => {
     if (keyboard === undefined) return
     // The menu is a combobox over the editor, so the keyboard has to be there
@@ -603,7 +614,15 @@ export const InputBar = memo(function InputBar({
         {variant === 'composer' && input !== undefined && sessionId !== undefined
           ? renderSlot('conversation.composer.dock', {})
           : null}
-        {activity ? null : <ContextMeter useProjection={useProjection} t={t} Portal={Portal} />}
+        {activity ? null : (
+          <ContextMeter
+            key={sessionId}
+            useProjection={useProjection}
+            t={t}
+            Portal={Portal}
+            prepareCompact={canPrepareCompact ? prepareCompact : undefined}
+          />
+        )}
       </div>
     </div>
   )

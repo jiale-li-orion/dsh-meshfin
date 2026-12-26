@@ -185,3 +185,44 @@ describe('ContextMeter', () => {
     expect(view.queryByRole('dialog')).toBeNull()
   })
 })
+
+describe('context budget', () => {
+  it('uses the provider-anchored projection for space left even when estimates are larger', () => {
+    const view = meter({
+      contextPressure: { pressureTokens: 85_000, projectedTokens: 20_000, contextWindow: 128_000 },
+      contextBreakdown: BREAKDOWN,
+    })
+    const button = view.getByRole('button')
+    fireEvent.click(button)
+    const panel = view.getByRole('dialog')
+    expect(panel.textContent).toContain('~108K')
+    const details = panel.querySelector('details')!
+    expect(details.open).toBe(false)
+    expect(document.activeElement).toBe(details.querySelector('summary'))
+    fireEvent.click(view.getByText('用量详情'))
+    expect(details.open).toBe(true)
+    expect(details.textContent).toContain('−65K')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('reports excess even though the occupancy bar stops at 100%', () => {
+    const view = meter({ contextPressure: { projectedTokens: 135_000, contextWindow: 128_000 } }, tEn)
+    fireEvent.click(view.getByRole('button'))
+    const panel = view.getByRole('dialog')
+    expect(panel.textContent).toContain('~7KOver capacity')
+    expect(panel.textContent).not.toContain('Last request')
+    expect(panel.textContent).not.toContain('Est. change')
+  })
+
+  it('hides empty estimates and omits a delta without a projected sample', () => {
+    const view = meter({
+      contextPressure: { pressureTokens: 128_000, contextWindow: 128_000 },
+      contextBreakdown: { systemTokens: 0, toolsTokens: 0, messageTokens: 0 },
+    })
+    fireEvent.click(view.getByRole('button'))
+    expect(view.queryByText('估算构成')).toBeNull()
+    expect(view.queryByText('预计变化')).toBeNull()
+    expect(view.getByText('~0')).toBeTruthy()
+  })
+})

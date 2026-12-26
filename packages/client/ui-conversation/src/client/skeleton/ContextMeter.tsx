@@ -10,7 +10,7 @@ import type { UseProjection } from '@deepseek-ai/dsh-api-session-controller/clie
 import type {} from '@deepseek-ai/dsh-token-meter/client'
 import { Tooltip, useDismissOnOutsidePointer } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ComposerBarProps } from '../contract/slots.ts'
-import { contextOccupancy } from '../context-occupancy.ts'
+import { contextBudget, contextOccupancy } from '../context-occupancy.ts'
 import css from './ContextMeter.module.css'
 
 /** Ring geometry: 14px viewBox, 2px stroke. */
@@ -41,12 +41,15 @@ function formatTokens(value: number, t: ComposerBarProps['t']): string {
   const scaled = (candidate: number): string => candidate >= 100
     ? String(Math.round(candidate))
     : String(Math.round(candidate * 10) / 10)
+  if (value < 0) return `−${formatTokens(-value, t)}`
   if (value < 1_000) return String(value)
   if (value < 1_000_000) return t('number.thousand', { value: scaled(value / 1_000) })
   return t('number.million', { value: scaled(value / 1_000_000) })
 }
 
 export interface ContextMeterProps {
+  /** Stage the manual command in an idle, empty composer. Never submit it. */
+  prepareCompact?: (() => void) | undefined
   useProjection: UseProjection
   /** The owning bar's locale seat, passed down as a plain prop. */
   t: ComposerBarProps['t']
@@ -54,12 +57,15 @@ export interface ContextMeterProps {
   Portal: ReturnType<ComposerBarProps['useDocumentPortal']>
 }
 
-export function ContextMeter({ useProjection, t, Portal }: ContextMeterProps) {
+export function ContextMeter({ useProjection, t, Portal, prepareCompact }: ContextMeterProps) {
   const pressure = useProjection('contextPressure')
   const breakdown = useProjection('contextBreakdown')
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLSpanElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
+  const focusDetails = useCallback((summary: HTMLElement | null) => {
+    summary?.focus({ preventScroll: true })
+  }, [])
   const context = contextOccupancy(pressure)
   const available = context !== null
   const anchorName = `--dsh-context-${useId().replace(/[^\w-]/g, '')}`
@@ -72,20 +78,22 @@ export function ContextMeter({ useProjection, t, Portal }: ContextMeterProps) {
   }, [available, open])
 
   const closeOnEscape = useCallback((e: KeyboardEvent): void => {
-    if (e.key === 'Escape') setOpen(false)
+    if (e.key !== 'Escape') return
+    setOpen(false)
+    rootRef.current?.querySelector('button')?.focus({ preventScroll: true })
   }, [])
 
   if (context === null) return null
+  const budget = contextBudget(context, pressure)
+  const overflow = budget.excess > 0
   const percent = context.percent
   const reading = `${percent}%`
   const [headBefore = '', headAfter = ''] = t('context.aria', { percent: READING_SLOT })
     .split(READING_SLOT)
     .map(part => part.trim())
 
-  // The bar's overall length stays the provider-exact percent; the heuristic
-  // breakdown only proportions its colored parts. A zero-width part is dropped
-  // instead of rendered: `.segment`'s min-width keeps a hairline part visible,
-  // which at 0% occupancy would draw a filled bar over an empty context.
+  // The occupancy bar follows the selected reading. The heuristic
+  // breakdown determines only the relative size of its colored parts.
   const breakdownTotal = breakdown === undefined
     ? 0
     : breakdown.systemTokens + breakdown.toolsTokens + breakdown.messageTokens
@@ -140,7 +148,11 @@ export function ContextMeter({ useProjection, t, Portal }: ContextMeterProps) {
               {`~${formatTokens(context.usedTokens, t)} / ${formatTokens(context.contextWindow, t)}`}
             </span>
           </div>
-          <div className={css.bar}>
+          <div className={css.balance} data-overflow={overflow || undefined}>
+            <strong>{`~${formatTokens(overflow ? budget.excess : budget.remaining, t)}`}</strong>
+            <span>{t(overflow ? 'context.excess' : 'context.remaining')}</span>
+          </div>
+          <div className={css.bar} aria-hidden>
             {segments.map(segment => (
               <div
                 key={segment.key}
@@ -149,18 +161,45 @@ export function ContextMeter({ useProjection, t, Portal }: ContextMeterProps) {
               />
             ))}
           </div>
-          {breakdown !== undefined && (
-            <dl className={css.rows}>
-              {ROWS.map(row => (
-                <div key={row.key} className={css.row}>
-                  <dt>
-                    <span className={`${css.swatch} ${row.color}`} aria-hidden />
-                    {t(row.label)}
-                  </dt>
-                  <dd>{`~${formatTokens(breakdown[row.key], t)}`}</dd>
-                </div>
-              ))}
-            </dl>
+          {breakdown !== undefined && breakdownTotal > 0 && (
+            <>
+              <div className={css.caption}>{t('context.composition')}</div>
+              <dl className={css.rows}>
+                {ROWS.map(row => (
+                  <div key={row.key} className={css.row}>
+                    <dt>
+                      <span className={`${css.swatch} ${row.color}`} aria-hidden />
+                      {t(row.label)}
+                    </dt>
+                    <dd>
+                      <span>{`~${formatTokens(breakdown[row.key], t)}`}</span>
+                      <span className={css.share}>{`${Math.round(100 * breakdown[row.key] / breakdownTotal)}%`}</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+          <details className={css.details}>
+            <summary ref={focusDetails}>{t('context.details')}</summary>
+            {pressure?.pressureTokens !== undefined && (
+              <div className={css.row}><span>{t('context.previous')}</span><span>{formatTokens(pressure.pressureTokens, t)}</span></div>
+            )}
+            {budget.change !== undefined && (
+              <div className={css.row}>
+                <span>{t('context.change')}</span>
+                <span>{budget.change > 0 ? '+' : ''}{formatTokens(budget.change, t)}</span>
+              </div>
+            )}
+            <p>{t('context.explanation')}</p>
+          </details>
+          {prepareCompact !== undefined && (
+            <div className={css.actions}>
+              <span>{t('context.confirm')}</span>
+              <button type="button" onClick={() => { setOpen(false); prepareCompact() }}>
+                {t('context.insert')}
+              </button>
+            </div>
           )}
         </div>
       </Portal>}

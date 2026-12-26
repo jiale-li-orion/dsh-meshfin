@@ -23,3 +23,26 @@ export function contextOccupancy(
     contextWindow: pressure.contextWindow,
   }
 }
+
+/** Window balance and a comparison against the last provider sample, before output reservations. */
+export interface ContextBudget {
+  remaining: number
+  excess: number
+  change?: number
+}
+
+/**
+ * Keep the signed change separate from window overflow. Neither is a compaction saving.
+ * @param occupancy - selected prompt estimate and capacity.
+ * @param pressure - provider sample and its optional projected update.
+ * @returns Nonnegative remaining and excess counts, with a delta only when both samples exist.
+ */
+export function contextBudget(occupancy: ContextOccupancy, pressure: ContextPressureProjection | undefined): ContextBudget {
+  const balance = occupancy.contextWindow - occupancy.usedTokens
+  const previous = pressure?.pressureTokens
+  return {
+    remaining: Math.max(0, balance),
+    excess: Math.max(0, -balance),
+    ...(previous === undefined || pressure?.projectedTokens === undefined ? {} : { change: occupancy.usedTokens - previous }),
+  }
+}
